@@ -148,17 +148,70 @@ function saleForm(){
  const available=data.inventory.filter(i=>Number(i.quantity)>0);
  if(!available.length)return alertMsg('Add inventory with available stock first.',true);
  const locationOptions='<option value="Warehouse">Warehouse</option><option value="COP Garden">COP Garden (Consignment)</option>';
- const sneakerOptions=loc=>available.filter(i=>stockLocation(i)===loc).map(i=>`<option value="${i.id}">${esc(i.model)} · ${esc(i.sku||'No SKU')} · US ${esc(i.size)} (${i.quantity} left) · ${peso(i.price)}</option>`).join('');
- showModal('Record sale',`<label>Stock location<select id="saleLocation" name="stock_location">${locationOptions}</select></label><label>Sneaker<select id="saleInventory" name="inventory_id" required></select></label><div class="formrow">${field('Quantity','quantity','number','min="1" value="1"')}<label>Sales channel<select name="channel"><option>Instagram</option><option>Facebook</option><option>Walk-in</option><option>TikTok</option><option>Other</option></select></label></div><label>Actual selling price per pair (₱) <small>Optional — leave blank for list price</small><input name="unit_price" type="number" min="0" step="0.01" placeholder="Use list price" /></label>`,async f=>{
- const item=available.find(i=>String(i.id)===String(f.get('inventory_id')));
+ showModal('Record sale',`
+  <label>Stock location<select id="saleLocation" name="stock_location">${locationOptions}</select></label>
+  <label class="sale-search">Sneaker
+   <input type="search" id="saleSearch" placeholder="Search by model, SKU or size" autocomplete="off" aria-controls="saleInventory" aria-describedby="saleCount">
+  </label>
+  <div id="saleCount" role="status"></div>
+  <div id="saleInventory" role="radiogroup" aria-label="Available sneakers"></div>
+  <div class="formrow">${field('Quantity','quantity','number','min="1" value="1"')}<label>Sales channel<select name="channel"><option>Instagram</option><option>Facebook</option><option>Walk-in</option><option>TikTok</option><option>Other</option></select></label></div>
+  <label>Actual selling price per pair (₱) <small>Optional — leave blank for list price</small><input name="unit_price" type="number" min="0" step="0.01" placeholder="Use list price" /></label>`,async f=>{
+ const item=data.inventory.find(i=>String(i.id)===f.get('inventory_id'));
  if(!item||stockLocation(item)!==f.get('stock_location'))throw Error('Please select a valid sneaker for the chosen stock location.');
  const quantity=Number(f.get('quantity'));
  if(!Number.isInteger(quantity)||quantity<1||quantity>Number(item.quantity))throw Error('Quantity exceeds the stock available at this location.');
  let {error}=await db.rpc('record_sale',{p_inventory_id:item.id,p_quantity:quantity,p_channel:f.get('channel'),p_unit_price:f.get('unit_price')===''?null:Number(f.get('unit_price'))});if(error)throw error
  });
- const locationSelect=document.getElementById('saleLocation'),inventorySelect=document.getElementById('saleInventory');
- const update=()=>{inventorySelect.innerHTML=sneakerOptions(locationSelect.value)||'<option value="">No available stock at this location</option>';inventorySelect.disabled=!sneakerOptions(locationSelect.value)};
- locationSelect.addEventListener('change',update);update();
+ const form=document.getElementById('modalForm');
+ const locationSelect=form.querySelector('#saleLocation');
+ const search=form.querySelector('#saleSearch');
+ const results=form.querySelector('#saleInventory');
+ const count=form.querySelector('#saleCount');
+ const save=form.querySelector('[type="submit"]');
+ const quantity=form.elements.quantity;
+ const normalize=value=>String(value??'').toLowerCase().replace(/[\s-]+/g,'');
+ function update(){
+  const stock=available.filter(i=>stockLocation(i)===locationSelect.value);
+  const terms=search.value.trim().toLowerCase().replace(/\bus\s+(?=\d)/g,'us').split(/\s+/).map(normalize).filter(Boolean);
+  const matches=stock.filter(i=>terms.every(term=>{
+   const size=normalize(i.size).replace(/^us/,'');
+   if(/^us\d/.test(term))return size===term.slice(2);
+   if(/^\d{1,2}(?:\.\d+)?w?$/.test(term)){
+    return size===term||i.model.toLowerCase().split(/\s+/).includes(term);
+   }
+   return normalize(i.model).includes(term)||normalize(i.sku).includes(term);
+  }));
+  save.disabled=true;
+  quantity.removeAttribute('max');
+  count.textContent=matches.length
+   ? `${matches.length} ${matches.length===1?'match':'matches'} · Select a pair below`
+   : stock.length?'No matches. Try another model, SKU or size.':'No available stock at this location.';
+  results.innerHTML=matches.map(i=>`
+   <label class="sale-pair">
+    <input type="radio" name="inventory_id" value="${esc(i.id)}" required>
+    <span><strong>${esc(i.model)}</strong><small>${esc(i.sku||'No SKU')} · US ${esc(i.size)}</small></span>
+    <span>${peso(i.price)}<small>${esc(i.quantity)} left</small></span>
+   </label>`).join('');
+  results.scrollTop=0;
+ }
+ results.addEventListener('change',event=>{
+  const item=available.find(i=>String(i.id)===event.target.value&&stockLocation(i)===locationSelect.value);
+  if(!item)return;
+  quantity.max=item.quantity;
+  save.disabled=busy;
+ });
+ search.addEventListener('keydown',event=>{
+  if(event.key==='Enter')event.preventDefault();
+  if(event.key==='ArrowDown'){
+   event.preventDefault();
+   (results.querySelector(':checked')||results.querySelector('input'))?.focus();
+  }
+ });
+ search.addEventListener('input',update);
+ locationSelect.addEventListener('change',update);
+ update();
+ search.focus();
 }
 function postForm(item){showModal(item?'Edit content':'Schedule content',`${field('Post title','title','text',`value="${esc(item?.title||'')}"`)}<div class="formrow"><label>Platform<select name="platform">${['Instagram','Facebook','Both'].map(x=>`<option ${item?.platform===x?'selected':''}>${x}</option>`).join('')}</select></label><label>Format<select name="format">${['Post','Reel','Story','Carousel','Live'].map(x=>`<option ${item?.format===x?'selected':''}>${x}</option>`).join('')}</select></label></div>${field('Schedule (PH local time)','scheduled_at','datetime-local',`value="${localInput(item?.scheduled_at||new Date())}"`)}<label>Status<select name="status">${['Planned','Published','Cancelled'].map(x=>`<option ${item?.status===x?'selected':''}>${x}</option>`).join('')}</select></label><label>Caption / notes<textarea name="caption">${esc(item?.caption||'')}</textarea></label>`,async f=>{let row=Object.fromEntries(f);row.scheduled_at=new Date(row.scheduled_at).toISOString();if(!item)row.created_by=session.user.id;let {error}=await (item?db.from('posts').update(row).eq('id',item.id):db.from('posts').insert(row));if(error)throw error})}
 function expenseForm(item){showModal(item?'Edit expense':'Add expense',`${field('Expense description','title','text',`value="${esc(item?.title||'')}"`)}${field('Amount (₱)','amount','number',`min="0" step="0.01" value="${item?.amount??''}"`)}${field('Date','spent_at','date',`value="${item?.spent_at||new Date().toLocaleDateString('en-CA')}"`)}`,async f=>{let row=Object.fromEntries(f);row.amount=Number(row.amount);if(!item)row.created_by=session.user.id;let {error}=await (item?db.from('expenses').update(row).eq('id',item.id):db.from('expenses').insert(row));if(error)throw error})}
