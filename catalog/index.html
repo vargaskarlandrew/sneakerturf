@@ -1,9 +1,132 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/png" href="logo.png"><meta name="theme-color" content="#174D2B"><title>Sneaker Turf PH | Stock Catalog</title><style>
-*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;color:#181818;background:#f5f5f3}header{background:#151515;color:white;padding:24px max(5vw,20px) 36px}header b{letter-spacing:3px}h1{font-size:clamp(34px,6vw,65px);letter-spacing:-2px;margin:30px 0 5px}p{line-height:1.5}main{max-width:1200px;margin:auto;padding:22px 18px}input,select,button,a.btn{font:inherit;border:1px solid #ccc;border-radius:8px;padding:12px;background:white;color:#171717}button,a.btn{cursor:pointer}a.btn{display:block;text-align:center;text-decoration:none;background:#181818;color:white;margin-top:auto}input{width:100%}.filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.filters select{flex:1;min-width:130px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:16px}.card{background:white;border:1px solid #e0e0dd;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}.photo{aspect-ratio:4/3;background:#eee;display:grid;place-items:center;color:#777}.photo img{width:100%;height:100%;object-fit:contain}.info{padding:15px;display:flex;flex-direction:column;flex:1;gap:9px}.info h2{font-size:17px;margin:0}.muted{color:#666;font-size:13px}.price{font-size:21px;font-weight:700}.sizes{display:flex;gap:5px;flex-wrap:wrap}.sizes span{padding:5px 8px;background:#f1f1ef;border-radius:5px}.sizes .available{background:#252525;color:white}.sizes .unavailable{color:#777;text-decoration:line-through;background:#f1f1ef}.sizes .chosen{background:#181818;color:white;outline:2px solid #777;outline-offset:1px}footer{text-align:center;padding:30px;color:#666}#setup{background:white;padding:20px;border-radius:12px;margin-bottom:20px}#setup input{margin:6px 0}#status{margin:15px 0}@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.info{padding:10px}.info h2{font-size:14px}.price{font-size:17px}.sizes span{font-size:12px;padding:4px 6px}a.btn{padding:9px;font-size:13px}}
-
-body{background:#f4f9f4;color:#173323}header{background:linear-gradient(120deg,#123d23,#174d2b 65%,#246b38);border-bottom:5px solid #49b85a}.brand{display:flex;align-items:center;gap:14px}.brand img{width:64px;height:64px;object-fit:contain;border-radius:50%}.brand b{font-size:18px;letter-spacing:2px}header p{color:#e0f4e3}.card{border-color:#d8e7da}.photo{background:#f0f5ef}.price{color:#174d2b}a.btn{background:#174d2b;border-color:#174d2b;color:white}a.btn:hover{background:#246b38}.sizes .available{background:#49b85a;color:#102d18;font-weight:650}.sizes .chosen{background:#174d2b;color:white;outline-color:#49b85a}.sizes .unavailable{background:#edf0ed;color:#68736a}input,select,button{border-color:#c7d9ca}input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid #49b85a;outline-offset:2px}#refresh{background:#e2f4e4;color:#174d2b;border-color:#a9d8b0}footer a{color:#174d2b}#status{color:#356144}
-.sizes .unavailable{position:relative;text-decoration:none;overflow:hidden}.sizes .unavailable::after{content:"";position:absolute;left:8%;top:50%;width:84%;height:1.5px;background:#68736a;transform:rotate(-35deg);pointer-events:none;border-radius:2px}
-
-/* Stable image frame for Safari and other mobile browsers. */
-.card{min-width:0}.photo{position:relative;display:block;width:100%;height:0;padding-top:100%;aspect-ratio:auto;overflow:hidden;flex:none}.photo img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center}.info{min-width:0;overflow-wrap:anywhere}@media(max-width:520px){.photo{padding-top:100%}.grid{align-items:stretch}}
-</style></head><body><header><div class="brand"><img src="logo.png" alt="Sneaker Turf PH logo"><b>SNEAKER TURF PH</b></div><h1>Find your next pair.</h1><p>Christmas collection · Browse available colorways and sizes.</p></header><main><section id="setup" hidden><h2>Catalog setup</h2><p>For local testing only. Enter your Supabase project URL and publishable or anon key. Never enter a secret or service role key.</p><input id="url" placeholder="https://project.supabase.co"><input id="key" placeholder="Publishable or anon key"><button id="connect">Connect preview</button></section><input id="search" placeholder="Search model, colorway or SKU" aria-label="Search sneakers"><div class="filters"><select id="size" aria-label="Size"><option value="">All sizes</option></select><select id="sort" aria-label="Sort"><option value="name">Model A–Z</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select><button id="refresh">Refresh stock</button></div><p id="status" role="status" aria-live="polite"></p><div id="grid" class="grid"></div></main><footer> Sneaker Turf PH · Availability subject to confirmation · <a href="https://www.instagram.com/sneaker_turf/">Instagram</a></footer><script src="config.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/png" href="logo.png">
+  <title>Sneaker Turf PH | Sneaker catalog</title>
+  <link rel="stylesheet" href="catalog.css">
+  <link rel="preload" href="assets/vomero.webp" as="image">
+  <script defer src="config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M20.8 5.9c-2.4-2.8-6.6-2.4-8.8.5C9.8 3.5 5.6 3.1 3.2 5.9.7 8.7 2 12.5 4.4 14.8L12 21.5l7.6-6.7c2.4-2.3 3.7-6.1 1.2-8.9Z"/></symbol>
+    <symbol id="instagram" viewBox="0 0 24 24"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="17.7" cy="6.5" r=".6" fill="currentColor"/></symbol>
+    <symbol id="magnify" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="sort-icon" viewBox="0 0 24 24"><path d="M7 20V4l-4 4m4-4 4 4m6-4v16l-4-4m4 4 4-4"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+    <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M3.5 9A9 9 0 0 1 21 10M3 14a9 9 0 0 0 17.5 1"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
+  </svg>
+  <header class="wrap">
+    <a href="./" class="brand"><img src="logo.png" alt="" width="44" height="44">Sneaker Turf <sup>PH</sup></a>
+    <nav id="nav" aria-label="Main">
+      <a href="#catalog" id="shop" aria-current="page">Catalog</a>
+      <button data-dialog="order">How to order</button>
+      <button data-dialog="visit">Visit us</button>
+    </nav>
+    <div class="actions">
+      <label class="searchbox" id="searchbox">
+        <svg><use href="#magnify"/></svg>
+        <input type="search" id="search" autocomplete="off" placeholder="Search model, colorway or SKU" aria-label="Search model, colorway or SKU">
+      </label>
+      <button class="icon mobile" id="showSearch" aria-label="Search sneakers" aria-expanded="false" aria-controls="searchbox"><svg><use href="#magnify"/></svg></button>
+      <button class="icon" id="saved" aria-label="Saved pairs" title="Saved pairs" aria-pressed="false"><svg><use href="#heart"/></svg><span hidden id="savedCount"></span></button>
+      <a class="icon insta" href="https://www.instagram.com/sneaker_turf/" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><svg><use href="#instagram"/></svg></a>
+      <button class="icon mobile" id="showNav" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg><use href="#menu"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section class="hero wrap" aria-label="Featured pair" id="hero">
+      <div class="eyebrow"><i></i>Turf spotlight</div>
+      <h1>Nike Vomero 5</h1>
+      <p>Photon Dust <span id="heroPrice"></span></p>
+      <button id="featured" class="cta" disabled>View pair <svg><use href="#arrow"/></svg></button>
+    </section>
+    <section class="wrap" id="catalog" aria-label="Catalog">
+      <section id="setup" hidden>
+        <h2>Catalog setup</h2>
+        <p>For local testing only. Enter a Supabase project URL and publishable or anon key. Never enter a secret or service role key.</p>
+        <input id="url" placeholder="https://project.supabase.co" aria-label="Project URL">
+        <input id="key" type="password" placeholder="Publishable or anon key" aria-label="Public key">
+        <button id="connect" class="cta">Connect preview</button>
+      </section>
+      <div class="toolbar">
+        <div id="brands" aria-label="Filter by brand" role="group"></div>
+        <div class="filters">
+          <div class="size-wrap">
+            <button class="filter" id="sizeButton" aria-controls="sizeMenu" aria-expanded="false"><svg><use href="#sliders"/></svg><span id="sizeLabel">All sizes</span><svg class="down"><use href="#chevron"/></svg></button>
+            <div id="sizeMenu" hidden>
+              <div class="row"><strong>US sizes</strong><button id="clearSize">Clear</button></div>
+              <div id="size" class="sizes"></div>
+              <small>W = Women’s sizing</small>
+            </div>
+          </div>
+          <label class="filter">
+            <svg><use href="#sort-icon"/></svg>
+            <span id="sortLabel">Featured</span>
+            <svg class="down"><use href="#chevron"/></svg>
+            <select id="sort" aria-label="Sort by">
+              <option value="featured">Featured</option>
+              <option value="name">Model A–Z</option>
+              <option value="low">Price ↑</option>
+              <option value="high">Price ↓</option>
+            </select>
+          </label>
+          <button class="icon" id="refresh" title="Refresh stock" aria-label="Refresh stock"><svg><use href="#refresh-icon"/></svg></button>
+        </div>
+      </div>
+      <div id="results" hidden><span id="summary"></span><button id="reset">Clear all <svg><use href="#close"/></svg></button></div>
+      <div id="status" role="status" aria-live="polite">Loading stock…</div>
+      <div id="grid"></div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div><strong>Sneaker Turf PH</strong><p>Warehouse 2 · Dasmariñas City, Cavite</p></div>
+    <button data-dialog="order">How to order</button>
+    <a href="https://www.instagram.com/sneaker_turf/" target="_blank" rel="noopener noreferrer">@sneaker_turf <svg><use href="#arrow"/></svg></a>
+    <a href="#">Back to top ↑</a>
+  </footer>
+  <dialog id="order" aria-labelledby="orderTitle">
+    <h2 id="orderTitle">How to order</h2>
+    <ol>
+      <li>Choose a pair and select your US size. Sizes marked W use women’s sizing.</li>
+      <li>Copy the inquiry with your model, SKU and size. Open Instagram and paste it into a message to @sneaker_turf.</li>
+      <li>Wait for our team to confirm stock, price and order details. Saving a pair doesn’t reserve it.</li>
+    </ol>
+    <a class="cta" href="https://www.instagram.com/sneaker_turf/" target="_blank" rel="noopener noreferrer">Open Instagram <svg><use href="#arrow"/></svg></a>
+  </dialog>
+  <dialog id="visit" aria-labelledby="visitTitle">
+    <h2 id="visitTitle">Visit us</h2>
+    <p><b>Sneaker Turf Warehouse 2</b><br>Dasmariñas City, Cavite, Philippines</p>
+    <p>Message @sneaker_turf for directions, opening hours and availability before your visit.</p>
+    <a class="cta" href="https://www.instagram.com/sneaker_turf/" target="_blank" rel="noopener noreferrer">Open Instagram <svg><use href="#arrow"/></svg></a>
+  </dialog>
+  <dialog id="product" aria-labelledby="name">
+    <div class="detail">
+      <div id="picture" class="photo"></div>
+      <div class="details">
+        <div class="eyebrow" id="code"></div>
+        <h2 id="name"></h2>
+        <div id="price"></div>
+        <div class="row"><strong>Select US size</strong><small>W = Women’s</small></div>
+        <div class="sizes" id="variants"></div>
+        <small>Crossed out sizes are unavailable.</small>
+        <div id="inquiry" hidden>
+          <label for="message">Paste this message on Instagram</label>
+          <textarea id="message" rows="3" readonly></textarea>
+          <button id="copy">Copy message</button><span id="copied" role="status"></span>
+        </div>
+        <button class="cta" id="ask"><svg><use href="#instagram"/></svg> Inquire on Instagram</button>
+        <a class="cta" id="openIG" href="https://www.instagram.com/sneaker_turf/" target="_blank" rel="noopener noreferrer" hidden>Open Instagram <svg><use href="#arrow"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

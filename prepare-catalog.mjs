@@ -1,10 +1,11 @@
-import { mkdirSync, copyFileSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, copyFileSync, writeFileSync } from 'node:fs'
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key } = process.env
 if (!url || new URL(url).protocol !== 'https:' || !key?.startsWith('sb_publishable_'))
   throw Error('Supply an HTTPS Supabase URL and public publishable key')
 mkdirSync('catalog-public', {recursive:true})
-for (const file of ['app.js','index.html','logo.png'])
+for (const file of ['app.js','index.html','logo.png','catalog.css'])
   copyFileSync('catalog/'+file,'catalog-public/'+file)
+cpSync('catalog/assets', 'catalog-public/assets', {recursive:true})
 writeFileSync('catalog-public/config.js', 'window.CATALOG_CONFIG = {url:'+quote(url)+', key:'+quote(key)+'};\n')
 function quote(value) {
   return "'" + JSON.stringify(value).slice(1,-1).replaceAll("'", "\\'") + "'"
