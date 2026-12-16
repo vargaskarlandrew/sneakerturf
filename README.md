@@ -1,29 +1,17 @@
-# Sneaker Turf PH — Cloud Business Hub
+# Sneaker Turf PH
 
-Responsive cloud-ready website with Supabase Authentication, PostgreSQL, row-level security, inventory, atomic sales recording, expenses, staff access and posting calendar.
+## Business dashboard
+https://sneakerturf-deploy.vercel.app
 
-## Run locally
-1. Install Node.js 20+.
-2. Run `npm install`.
-3. Create `.env` from `.env.example`; paste your Supabase Project URL and **publishable/anon** key from Supabase project settings. Never put a service-role/secret key in the frontend.
-4. Run `npm run dev` and open the URL shown by Vite on your laptop; deploy for mobile access.
+Keep Vercel at repository root with the Vite preset. Use Node 24, npm ci, npm run build and output dist. Copy .env.example to .env.local for npm run dev. Set both VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel before building. Use the public publishable key only. Both clients expose their config to browsers.
 
-## Create cloud database and owner
-1. Create a Supabase project at https://supabase.com/dashboard.
-2. In **SQL Editor**, run `supabase/schema.sql`.
-3. In **Authentication → Users**, create your owner user with your email and a strong password (or use the sign-up form and confirm email).
-4. In SQL Editor run the commented **BOOTSTRAP** query at the bottom of `schema.sql`, replacing `OWNER_EMAIL` with your actual owner email. This must be executed only once for the legitimate owner.
-5. Sign in on the site. As administrator, use **Team → Approve staff email** before the staff member signs up. Staff must verify email if email confirmation is enabled.
-6. If a staff member signed up *before* approval, the administrator must manually link that existing user using SQL (or ask the staff member to use a new, approved email); the signup trigger only runs when the auth user is created.
+For a new isolated Supabase project review supabase/schema.sql first, including RLS and the owner bootstrap after Auth signup. Review upgrade_staff_permissions.sql for older installations, then add_inventory_images.sql, add_inventory_locations.sql and setup_sneaker_photo_storage.sql against the existing schema. The location migration assigns Warehouse by default. Never replay migrations blindly. No inventory import is included.
 
-## Deploy (free tier available)
-Push this project to GitHub and import it into Vercel or Netlify. Set the two `VITE_` environment variables in the hosting dashboard, then deploy. In Supabase Authentication → URL Configuration set Site URL to your deployed URL and add it to redirect URLs. HTTPS is required for future phone camera scanning.
+## Public catalog
+https://sneakerturf-ph.vargaskarlandrew156-ed1.workers.dev/
 
-## Security notes
-- Members, inventory, sales, posts, expenses and invitations are protected by database row-level security (RLS). Staff cannot read expense rows, manage invitations or change membership roles.
-- Staff can see cost/list price in inventory and sold prices in sales because these are operationally necessary for the current workflow; financial dashboard and expense reporting are admin-only. If cost privacy is required, a separate restricted view/RPC is needed before launch.
-- `record_sale` is a transactional RPC: it decrements stock and inserts the sale in one database transaction; it rejects overselling.
-- Enable **Realtime replication** for inventory, sales, posts and expenses in Supabase Database → Publications → `supabase_realtime` to activate live refresh between devices. Otherwise refresh the page to see changes.
-- This is a cloud-ready starter, not a live deployed app. Production readiness requires testing, backups, MFA, auditing, monitoring and tighter access restrictions if needed.
-- Posting time recommendations are starting experiments, not connected Meta analytics. Posts are scheduled records, not auto-published.
-- Barcode/QR scanning is planned for a later iteration and is **not included** in this version.
+The catalog/ files are static. Cloudflare reported zero script handlers and bindings. The root wrangler.jsonc is a new equivalent static assets configuration. Use repository root for Cloudflare builds. Run node --env-file=.env.local prepare-catalog.mjs locally or node prepare-catalog.mjs with the same two build variables in CI. This stages only the three assets and generated public config.js in catalog-public/. Preview with npx wrangler dev and use npx wrangler deploy only for a separately authorized release. For manual asset uploads select catalog-public/ alone.
+
+app.js sends POST {} to <VITE_SUPABASE_URL>/rest/v1/rpc/sneakerturf_catalog_v1 with the public apikey on load, refresh and every visible minute. It reads model, sku, size, price and image_url. Colorway search depends on the model text. Photos use HTTPS image_url directly, including public dashboard uploads at <VITE_SUPABASE_URL>/storage/v1/object/public/sneaker-images/<path>. Only logo.png is bundled. Inquiries go to https://www.instagram.com/sneaker_turf/.
+
+The RPC definition was absent from the source. A fresh database needs a schema-only export of public.sneakerturf_catalog_v1(), its dependencies, execution grants and associated policies from the existing Supabase project. Do not import business rows or expose a service key.

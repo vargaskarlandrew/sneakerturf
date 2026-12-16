@@ -14,3 +14,5 @@
 .image-option span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;color:#50605e}
 .selected-shoe{width:110px;height:95px;object-fit:contain;border:1px solid #dce5e3;border-radius:9px;margin:9px 10px 9px 0;vertical-align:middle}
 .sku-lookup small{display:block;color:#81918f;font-size:10px;margin-top:8px}
+
+.sku-fallback{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;font-size:12px}.sku-fallback a{color:#176b64;text-decoration:underline}.sku-confirm{display:flex;align-items:flex-start;gap:8px;font-size:11px!important;margin:8px 0}.sku-confirm input{width:auto!important;min-width:15px;margin:2px 0 0}.sku-lookup input[type=url]{width:100%;min-width:0}
