@@ -1,0 +1,71 @@
+.box-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.box-toolbar input,.box-toolbar select{margin:0;flex:1 1 140px;font-size:13px}
+.box-toolbar input{flex:2 1 220px}
+.box-toolbar .box-launch{font-size:13px;padding:12px 18px;background:#eaf5e6;border-color:#bcd6ba;color:#245830}
+.box-dialog{width:min(100%,660px);display:flex;flex-direction:column;max-height:92dvh}
+.box-dialog .dialoghead{margin-bottom:14px}
+#boxPanel{display:flex;flex-direction:column;min-height:0;font-size:13px}
+.box-filters,.box-foot,.box-bulk,.box-line,.box-line label,.box-bulk label,#boxChoice label,.box-detail{display:flex;align-items:center;gap:12px}
+.box-filters input,.box-filters select,.box-foot select{margin:0;font-size:13px;min-width:0}
+.box-filters select{width:36%}
+.box-bulk,.box-foot{justify-content:space-between;padding:15px 0}
+.box-bulk label,.box-line label,#boxChoice label{margin:0;cursor:pointer}
+.box-bulk input,.box-line input,#boxChoice input{flex:none;width:17px;height:17px;accent-color:#1d3837;margin:0}
+#boxList{overflow:auto;overscroll-behavior:contain;max-height:49vh;border-block:1px solid #dfe8e2}
+.box-line{padding:9px 8px;border-bottom:1px solid #e8eeea}
+.box-line[hidden],#boxChoice[hidden],#markSold[hidden]{display:none}
+.box-line:last-child{border-bottom:0}
+.box-line:has(:checked){background:#f1f8ed}
+.box-line label{flex:1;color:#182c2b;min-width:0}
+.box-line svg{flex:none;width:80px;height:80px}
+.box-line b,.box-line small{display:block;overflow-wrap:anywhere}
+.box-line b{font-size:14px;margin:4px 0}
+.box-line small{font-weight:500;color:#56706b}
+.box-line small:first-child{font:700 12px monospace;color:#24663d}
+.box-line a{white-space:nowrap;font-size:12px;font-weight:700;color:#285b4a;text-decoration:none;padding:10px 0}
+.box-foot select{width:48%}
+.box-foot button{flex:1}
+.box-hint{margin:0;font-size:12px;color:#526561}
+.box-facts{display:flex;gap:15px;justify-content:space-between;border-block:1px solid #e4ebe8;padding:18px 0;margin:20px 0;font-size:12px}
+.box-facts dt{color:#596c66}
+.box-facts dd{font-size:15px;margin:6px 0 0;font-weight:bold}
+.box-detail h2{margin:14px 0 3px;overflow-wrap:anywhere}
+.box-detail .sneaker-thumb,.box-detail .shoe-placeholder{width:92px;height:98px}
+#markSold{display:block;width:100%;margin:18px 0 0;font-size:15px}
+#boxSale p,#boxChoice{font-size:13px}
+#boxChoice{margin-bottom:14px}
+#boxChoice div{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+#boxChoice label{gap:6px;padding:8px;border:1px solid #d3dfda;border-radius:6px}
+#boxChoice label:has(:checked){background:#edf5e4}
+@media(max-width:540px){
+ .box-filters,.box-foot{display:grid;grid-template-columns:1fr;gap:8px}
+ .box-filters select,.box-foot select,.box-foot button{width:100%}
+ .box-line,.box-line label{gap:6px}
+ .box-line{padding-inline:0}
+ .box-line svg{width:55px;height:55px}
+ .box-line b{font-size:12px}
+ .box-line small{font-size:10px}
+ .box-facts dd{font-size:13px}
+ .box-detail .sneaker-thumb,.box-detail .shoe-placeholder{width:70px;height:75px}
+}
+#boxPrint{display:none}
+@media print{
+ html:has(#boxPrint),body:has(#boxPrint){background:white!important;margin:0!important;padding:0!important;min-height:0!important}
+ body:has(#boxPrint)>:not(#boxPrint){display:none!important}
+ #boxPrint{display:block;color:black;background:white}
+ .box-sheet{display:grid;break-inside:avoid;break-after:page;grid-template-columns:repeat(3,60mm);grid-auto-rows:30mm;padding:13mm 15mm 0;width:210mm}
+ .box-sheet:last-child{break-after:auto}
+ .box-sticker{display:flex;align-items:center;gap:1mm;border:.15mm dashed #aaa;box-sizing:border-box;overflow:hidden;break-inside:avoid;padding:1mm;font:7pt/1.12 Arial,sans-serif}
+ .box-sticker svg{width:26mm;height:26mm;flex:none}
+ .box-sticker div{min-width:0}
+ .box-sticker div>*{display:block}
+ .box-sticker b{font:bold 8pt/1.1 monospace}
+ .box-sticker strong{font-size:13pt;margin:.6mm 0}
+ .box-sticker span{overflow:hidden;max-height:3.36em;overflow-wrap:anywhere}
+ .box-sticker em{font:7pt monospace;margin:.6mm 0}
+ .thermal .box-sheet{grid-template-columns:50mm;padding:0;width:50mm}
+ .thermal .box-sticker{border:none;padding:1mm;gap:.3mm;font-size:6pt}
+ .thermal .box-sticker svg{width:23mm;height:23mm}
+ .thermal .box-sticker b,.thermal .box-sticker em{font-size:6.6pt}
+ .thermal .box-sticker strong{font-size:11pt}
+}

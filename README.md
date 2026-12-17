@@ -15,3 +15,7 @@ The catalog/ files are static. Cloudflare reported zero script handlers and bind
 app.js sends POST {} to <VITE_SUPABASE_URL>/rest/v1/rpc/sneakerturf_catalog_v1 with the public apikey on load, refresh and every visible minute. It reads model, sku, size, price and image_url. Colorway search depends on the model text. Photos use HTTPS image_url directly, including public dashboard uploads at <VITE_SUPABASE_URL>/storage/v1/object/public/sneaker-images/<path>. Only logo.png is bundled. Inquiries go to https://www.instagram.com/sneaker_turf/.
 
 The RPC definition was absent from the source. A fresh database needs a schema-only export of public.sneakerturf_catalog_v1(), its dependencies, execution grants and associated policies from the existing Supabase project. Do not import business rows or expose a service key.
+
+## Individual box QR labels
+
+See [Box labels](BOX_LABELS.md) for A4 trial instructions, the required one-time Supabase migration, deployment order and thermal printing.
