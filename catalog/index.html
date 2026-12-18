@@ -7,7 +7,6 @@
   <link rel="icon" type="image/png" href="logo.png">
   <title>Sneaker Turf PH | Sneaker catalog</title>
   <link rel="stylesheet" href="catalog.css">
-  <link rel="preload" href="assets/vomero.webp" as="image">
   <script defer src="config.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -23,7 +22,13 @@
     <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M3.5 9A9 9 0 0 1 21 10M3 14a9 9 0 0 0 17.5 1"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
     <symbol id="menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
+    <symbol id="gift" viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="5" rx="1"/><path d="M4 13v9h16v-9M12 8v14M12 8C2 8 4 2 7 2c3 0 5 6 5 6Zm0 0c10 0 8-6 5-6-3 0-5 6-5 6Z"/></symbol>
+    <symbol id="flake" viewBox="0 0 24 24"><path d="M12 1v22M2.5 6.5l19 11m0-11-19 11M9 3l3 3 3-3M9 21l3-3 3 3M2.8 10l4-1-1-4M18.2 19l-1-4 4-1M2.8 14l4 1-1 4M18.2 5l-1 4 4 1"/></symbol>
   </svg>
+  <div class="promo-bar" hidden id="promoBar">
+    <svg aria-hidden="true"><use href="#gift"/></svg>
+    Christmas promo ends in <span id="remaining" role="timer"></span>
+  </div>
   <header class="wrap">
     <a href="./" class="brand"><img src="logo.png" alt="" width="44" height="44">Sneaker Turf <sup>PH</sup></a>
     <nav id="nav" aria-label="Main">
@@ -43,6 +48,13 @@
     </div>
   </header>
   <main>
+    <section class="hero wrap" id="christmas" hidden aria-labelledby="saleTitle">
+      <div class="eyebrow"><svg aria-hidden="true"><use href="#flake"/></svg>Christmas promo</div>
+      <h1 id="saleTitle">10% off</h1>
+      <p>All pairs through December 31.</p>
+      <a href="#catalog" class="cta" id="shopSale">Shop now <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      <button id="giftPair" hidden>View Nike Vomero 5 <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+    </section>
     <section class="hero wrap" aria-label="Featured pair" id="hero">
       <div class="eyebrow"><i></i>Turf spotlight</div>
       <h1>Nike Vomero 5</h1>

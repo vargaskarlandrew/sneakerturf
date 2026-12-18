@@ -192,4 +192,59 @@ dialog .cta{width:100%}
   #sizeMenu{width:285px}
   .sizes{grid-template-columns:repeat(5,1fr)}
 }
+/* Christmas 2026. The regular spotlight and all stock controls stay intact. */
+.christmas{--pine:#083f30;--berry:#a51625;--gold:#ffda85;--green:var(--gold)}
+.christmas #hero{display:none}
+.promo-bar{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--pine);color:white;padding:8px 6px;font-size:13px;font-weight:550}
+.promo-bar svg{width:18px;height:18px;color:var(--gold)}
+#remaining{font:500 14px Plex,monospace;color:var(--gold)}
+#christmas{position:relative;isolation:isolate;background-color:#580309;background-image:url(assets/christmas-2026.webp);color:#fff9ec}
+#christmas .eyebrow{color:var(--gold);font-size:clamp(13px,1.1vw,19px);letter-spacing:.18em}
+#christmas .eyebrow svg{width:1.55em;height:1.55em;stroke-width:1.5}
+#saleTitle{font-size:min(10.7vw,188px);margin:.09em 0 .075em .035em}
+#saleTitle:after,#saleTitle:before{content:"";position:absolute;background:var(--gold);clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);height:.23em;width:.18em;right:-.31em;top:0;transform:skew(9deg)}
+#saleTitle:before{height:.115em;width:.09em;right:-.415em;top:.21em}
+#shopSale svg{transform:rotate(90deg)}
+#giftPair{display:flex;align-items:center;gap:8px;position:absolute;right:var(--pad);bottom:6%;border-radius:30px;background:#320507b8;border:1px solid #fff8;padding:8px 14px;font-size:13px;font-weight:550}
+#giftPair svg{width:15px;height:15px}
+.christmas nav a:after,.christmas .save[aria-pressed=true],.christmas #savedCount{background:var(--berry)}
+.christmas .save[aria-pressed=true] svg{stroke:white;fill:white}
+.christmas :is(#brands,.sizes) button[aria-pressed=true],.christmas footer{background:var(--pine);border-color:var(--pine)}
+.christmas :is(.price,#price){display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .6em;color:var(--berry);font-weight:700}
+.christmas del{color:var(--muted);font-size:.87em;font-weight:450}
+.christmas .card:before,.christmas #price:after{content:"−10%";background:var(--berry);color:#fff;font:700 12px/1.2 Inter,sans-serif;padding:5px 9px;border-radius:3px;pointer-events:none}
+.christmas .card{isolation:isolate}
+.christmas .card:before{position:absolute;z-index:1;top:14px;left:14px}
+@media(hover:hover){
+  .christmas .cta:hover{background:#ffebbb}
+  #giftPair:hover{background:#360408}
+}
+@media(min-width:1748px){
+  #christmas:before{background:linear-gradient(90deg,#580309 calc(50% - 870px),transparent calc(50% - 700px),transparent calc(50% + 690px),#580309 calc(50% + 844px))}
+}
+@media(max-width:900px){
+  #giftPair{font-size:12px;padding:6px 10px}
+  .christmas .card:before{font-size:11px;padding:4px 7px;top:11px;left:9px}
+}
+@media(max-width:700px){
+  #christmas{background-position:63% center}
+  #christmas:before{background:linear-gradient(70deg,#470209,transparent 62%)}
+  #christmas .eyebrow{font-size:11px}
+  #saleTitle{margin-block:.14em}
+  #giftPair{bottom:23px}
+  .promo-bar,#remaining{font-size:12px;gap:7px}
+}
+@media(max-width:520px){
+  #christmas{height:clamp(345px,99vw,460px);background-size:auto 64%;background-position:95% top}
+  #christmas:before{background:linear-gradient(0deg,#580309 36%,transparent 49%)}
+  #saleTitle{font-size:min(16vw,calc(24vw - 32px));margin-block:.12em}
+  #christmas p{font-size:clamp(12px,3.4vw,16px)}
+  #shopSale{bottom:14%}
+  #giftPair{top:12px;bottom:auto;right:auto;left:var(--pad);border:0;background:#35000891;padding:6px 9px;font-size:11px}
+  #giftPair svg{width:12px;height:12px}
+}
+@media(max-width:370px){
+  #giftPair{left:4px;top:5px}
+  #shopSale{font-size:12px;gap:5px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

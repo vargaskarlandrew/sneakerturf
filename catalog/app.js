@@ -10,7 +10,12 @@ const norm = s => String(s ?? '').trim().toUpperCase();
 const orderSize = (a,b) => Number(a.endsWith('W')) - Number(b.endsWith('W')) ||
   parseFloat(a) - parseFloat(b) || a.localeCompare(b);
 const currency = new Intl.NumberFormat('en-PH', {style:'currency',currency:'PHP',minimumFractionDigits:0});
-const money = n => currency.format(n);
+const centavos = new Intl.NumberFormat('en-PH', {style:'currency',currency:'PHP',minimumFractionDigits:2});
+const money = n => (Number.isInteger(n) ? currency : centavos).format(n);
+// One campaign only. The Manila offset applies even on devices in other time zones.
+const saleStart = Date.parse('2026-12-18T00:00:00+08:00');
+const saleEnd = Date.parse('2027-01-01T00:00:00+08:00');
+let christmas = false, saleTimer;
 let products = [], brand = '', size = '', onlySaved = false, connected = false;
 let current, selection, saved = new Set();
 try { saved = new Set(JSON.parse(localStorage.getItem(savedKey) || '[]')); } catch {}
@@ -54,10 +59,54 @@ function groupRows(rows) {
   }));
 }
 
-function prices(pair, chosen) {
+function priceRange(pair, chosen) {
   const list = pair.variants.filter(v => !chosen || chosen === v.size).map(v => v.price);
-  const min = Math.min(...list), max = Math.max(...list);
-  return {min, text:money(min) + (min === max ? '' : ' – ' + money(max))};
+  return {min:Math.min(...list), max:Math.max(...list)};
+}
+
+function rangeText(min, max) {
+  return money(min) + (min === max ? '' : ' – ' + money(max));
+}
+
+function displayPrice(target, pair, chosen, promo = christmas) {
+  const {min,max} = priceRange(pair, chosen);
+  const regular = rangeText(min,max);
+  // Calculate in centavos for display only. Never modify the stock feed.
+  const discounted = n => Math.round(Math.round(n * 100) * 9 / 10) / 100;
+  const text = promo ? rangeText(discounted(min),discounted(max)) : regular;
+  target.textContent = text;
+  if (promo) target.append(element('del','',regular));
+  return text;
+}
+
+function updateQuote(pair, value) {
+  const quote = displayPrice($('price'), pair, value);
+  const model = pair.name + (pair.sku ? ' (' + pair.sku + ')' : '');
+  $('message').value = `Hi Sneaker Turf! Is the ${model} in US ${value} available for ${quote}${christmas ? ' with the 10% Christmas promo' : ''}?`;
+  $('copied').textContent = '';
+}
+
+function syncChristmas() {
+  clearTimeout(saleTimer);
+  const now = Date.now();
+  const active = now >= saleStart && now < saleEnd;
+  if (active !== christmas) {
+    christmas = active;
+    document.body.classList.toggle('christmas', active);
+    $('christmas').hidden = $('promoBar').hidden = !active;
+    if (connected) {
+      render();
+      if ($('product').open) updateQuote(products.find(p => p.key === current), selection);
+    }
+  }
+  if (active) {
+    const left = saleEnd - now;
+    const minutes = Math.ceil(left / 60000);
+    $('remaining').textContent = `${Math.floor(minutes / 1440)}d ${Math.floor(minutes / 60) % 24}h ${minutes % 60}m`;
+    saleTimer = setTimeout(syncChristmas, left % 60000 || 60000);
+  } else if (now < saleStart) {
+    saleTimer = setTimeout(syncChristmas, Math.min(saleStart - now, 86400000));
+  }
 }
 
 function photo(pair, lazy = false) {
@@ -108,8 +157,10 @@ function card(pair) {
   const thumbnail = photo(pair,true);
   thumbnail.onclick = open.onclick;
   thumbnail.setAttribute('aria-label', 'View ' + pair.name);
+  const price = element('div','price');
+  displayPrice(price, pair, size);
   item.append(thumbnail,element('span','sku',pair.sku || pair.brand),title,
-    element('div','price',prices(pair,size).text),available,save);
+    price,available,save);
   return item;
 }
 
@@ -135,7 +186,7 @@ function render() {
   const sort = $('sort').value;
   filtered.sort((a,b) => {
     if (sort === 'low' || sort === 'high') {
-      return (prices(a,size).min - prices(b,size).min) * (sort === 'low' ? 1 : -1);
+      return (priceRange(a,size).min - priceRange(b,size).min) * (sort === 'low' ? 1 : -1);
     }
     return (sort === 'featured' && rank(a) - rank(b)) || a.name.localeCompare(b.name);
   });
@@ -184,11 +235,11 @@ function setOptions() {
     return button;
   }));
   const pair = products.find(p => p.sku === spotlight);
-  $('hero').hidden = !pair;
+  $('giftPair').hidden = $('hero').hidden = !pair;
   if (pair) {
-    $('heroPrice').textContent = prices(pair).text;
+    displayPrice($('heroPrice'), pair, '', false);
     $('featured').disabled = false;
-    $('featured').onclick = () => showPair(pair, size);
+    $('giftPair').onclick = $('featured').onclick = () => showPair(pair, size);
   }
 }
 
@@ -204,12 +255,10 @@ function showPair(pair, initial) {
   if (pair.sizes.some(v => v.endsWith('W'))) for (let i=5;i<=11;i+=0.5) range.add(i+'W');
   function select(value) {
     selection = value;
-    $('price').textContent = prices(pair,value).text;
+    updateQuote(pair, value);
     for (const b of $('variants').children) b.setAttribute('aria-pressed',b.textContent === value);
     $('inquiry').hidden = $('openIG').hidden = true;
     $('ask').hidden = false;
-    $('copied').textContent = '';
-    $('message').value = `Hi Sneaker Turf! Is the ${pair.name}${pair.sku ? ' ('+pair.sku+')' : ''} in US ${value} available for ${$('price').textContent}?`;
   }
   $('variants').replaceChildren(...[...range].sort(orderSize).map(value => {
     const button = element('button','',value);
@@ -290,7 +339,7 @@ document.addEventListener('keydown', e => {
 $('clearSize').onclick = () => chooseSize('');
 $('search').oninput = render;
 $('sort').onchange = render;
-$('reset').onclick = $('shop').onclick = reset;
+$('shopSale').onclick = $('reset').onclick = $('shop').onclick = reset;
 $('saved').onclick = () => {
   const next = !onlySaved;
   reset();
@@ -331,7 +380,7 @@ async function load() {
   } catch {
     connected = false;
     $('product').close();
-    $('hero').hidden = true;
+    $('giftPair').hidden = $('hero').hidden = true;
     $('grid').replaceChildren();
     $('status').className = '';
     $('status').textContent = 'Unable to load stock. Check your connection and refresh.';
@@ -345,6 +394,9 @@ $('connect').onclick = () => {
   config.key = $('key').value.trim();
   load();
 };
+syncChristmas();
+window.addEventListener('pageshow', syncChristmas);
+document.addEventListener('visibilitychange', syncChristmas);
 if (config.url && config.key) load();
 else {
   $('hero').hidden = true;
