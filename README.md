@@ -8,9 +8,9 @@ Keep Vercel at repository root with the Vite preset. Use Node 24, npm ci, npm ru
 For a new isolated Supabase project review supabase/schema.sql first, including RLS and the owner bootstrap after Auth signup. Review upgrade_staff_permissions.sql for older installations, then add_inventory_images.sql, add_inventory_locations.sql and setup_sneaker_photo_storage.sql against the existing schema. The location migration assigns Warehouse by default. Never replay migrations blindly. No inventory import is included.
 
 ## Public catalog
-https://sneakerturf-ph.vargaskarlandrew156-ed1.workers.dev/
+https://sneakerturf-ph.pages.dev/
 
-The catalog/ files are static. Cloudflare reported zero script handlers and bindings. The root wrangler.jsonc is a new equivalent static assets configuration. Use repository root for Cloudflare builds. Run node --env-file=.env.local prepare-catalog.mjs locally or node prepare-catalog.mjs with the same two build variables in CI. This stages only the three assets and generated public config.js in catalog-public/. Preview with npx wrangler dev and use npx wrangler deploy only for a separately authorized release. For manual asset uploads select catalog-public/ alone.
+Build from the repository root with node --env-file=.env.local prepare-catalog.mjs using the two public Supabase settings above. Deploy only catalog-public/ with npx wrangler pages deploy catalog-public --project-name sneakerturf-ph --branch main. The root wrangler.jsonc is exclusively for the legacy Worker redirect. Share the production Pages URL above.
 
 app.js sends POST {} to <VITE_SUPABASE_URL>/rest/v1/rpc/sneakerturf_catalog_v1 with the public apikey on load, refresh and every visible minute. It reads model, sku, size, price and image_url. Colorway search depends on the model text. Photos use HTTPS image_url directly, including public dashboard uploads at <VITE_SUPABASE_URL>/storage/v1/object/public/sneaker-images/<path>. Only logo.png is bundled. Inquiries go to https://www.instagram.com/sneaker_turf/.
 

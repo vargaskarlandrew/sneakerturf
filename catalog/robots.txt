@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sneakerturf-ph.pages.dev/sitemap.xml

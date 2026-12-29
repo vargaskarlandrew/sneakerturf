@@ -1,5 +1,5 @@
 {
   "name": "sneakerturf-ph",
   "compatibility_date": "2026-12-10",
-  "assets": { "directory": "./catalog-public" }
+  "assets": { "directory": "./legacy-redirect" }
 }
