@@ -30,8 +30,15 @@ export async function listing(d) {
     p.reviews = []
   }
   const map = new Map(inventory.map((p) => [p.id, p]))
+  for (const p of inventory) p.sold = 0
   for (const r of await d.rows(
-    'select product,rating,body,created from reviews where approved order by created desc',
+    "select product,count(*)::int qty from lines l join orders o on l.purchase=o.id where o.state='Completed' and o.payment='Paid' and o.stock='sold' group by product",
+  )) {
+    const p = map.get(r.product)
+    if (p) p.sold = r.qty
+  }
+  for (const r of await d.rows(
+    "select id,product,rating,body,created from reviews r where approved and exists(select 1 from lines l join orders o on o.id=l.purchase where o.account=r.account and l.product=r.product and o.state in ('Delivered','Completed') and o.payment='Paid') order by created desc",
   ))
     map.get(r.product)?.reviews.push(r)
   const {
@@ -51,8 +58,17 @@ export async function listing(d) {
     inventory,
     offers,
     settings: {
+      homepage: {
+        ...settings.homepage,
+        active:
+          (!settings.homepage?.starts || Date.parse(settings.homepage.starts) <= Date.now()) &&
+          (!settings.homepage?.ends || Date.parse(settings.homepage.ends) > Date.now()),
+      },
       open,
-      announcement,
+      announcement:
+        settings.homepage?.noticeEnds && Date.parse(settings.homepage.noticeEnds) <= Date.now()
+          ? ''
+          : announcement,
       instagram,
       facebook,
       messenger,

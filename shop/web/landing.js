@@ -1,0 +1,221 @@
+import { esc as e, icon, php } from './shared.js'
+export const sections = {
+  brands: 'Shop by brand',
+  arrivals: 'New arrivals',
+  featured: 'Featured sneakers',
+  budget: 'Shop by budget',
+  sizes: 'Find your size',
+  picks: 'Best sellers / staff picks',
+  benefits: 'Store services',
+  reviews: 'Verified reviews',
+  request: 'Request a pair',
+  faq: 'FAQs',
+}
+export const faq = [
+  [
+    'How do I order?',
+    'Choose a pair and an available US size. Review your bag, delivery method and final price before placing your order.',
+  ],
+  [
+    'Which payment methods can I use?',
+    'Your checkout shows the payment methods available for your delivery selection.',
+  ],
+  [
+    'How is my payment verified?',
+    'Submit a screenshot and transaction reference. The team checks the funds and updates your private tracking page.',
+  ],
+  [
+    'How long is a pair reserved?',
+    'For transfers, you have 30 minutes after ordering to submit proof. Accepted proof keeps your pair reserved while we verify it. The bag alone does not hold stock.',
+  ],
+  [
+    'When will my order arrive?',
+    'Delivery depends on your location and courier. Check the shipping information or ask the store for an estimate.',
+  ],
+  [
+    'How can I track my order?',
+    'Save the private link after checkout. You can also reopen purchases made while signed in from My account.',
+  ],
+  [
+    'How can I check authenticity?',
+    'Review the product details and ask the team for additional photos before ordering.',
+  ],
+  [
+    'Can I return or exchange a pair?',
+    'Review the return policy and contact the team with your order reference before sending an item back.',
+  ],
+  [
+    'Is pickup available?',
+    'If pickup appears at checkout, choose it and wait for the Ready for Pickup update before travelling.',
+  ],
+]
+export const benefits = [
+  'Authenticity',
+  'Delivery',
+  'Payment methods',
+  'Customer support',
+  'Store pickup',
+  'Returns & exchanges',
+].map((x) => [x, ''])
+export const budgets = [
+  ['under', 'Under ₱3,000'],
+  ['mid', '₱3,000–₱4,999'],
+  ['upper', '₱5,000–₱7,999'],
+  ['premium', '₱8,000 and above'],
+]
+export function inBudget(b, x) {
+  return (
+    !b ||
+    ({
+      under: x < 300000,
+      mid: x >= 300000 && x < 500000,
+      upper: x >= 500000 && x < 800000,
+      premium: x >= 800000,
+      more: x > 600000,
+    }[b] ??
+      x <= Number(b) * 100)
+  )
+}
+export const visible = (h, at = Date.now()) =>
+  (!h.starts || Date.parse(h.starts) <= at) && (!h.ends || Date.parse(h.ends) > at)
+function group(s) {
+  return /W$/i.test(s) ? 'Women' : /^\d+(\.\d+)?M?$/i.test(s) ? 'Men' : 'Other'
+}
+export function landing(S, { card, stock, href, cheapest, photo, sizes }, directory = false, preview = false) {
+  const h = S.settings.homepage || {},
+    active = (h.active ?? visible(h)) || preview
+  const all = S.inventory.filter(stock)
+  const picked = (ids) => (ids || []).map((id) => all.find((p) => p.id === id)).filter(Boolean)
+  const brands = [...new Set(all.map((p) => p.brand))]
+  const ordered = [...new Set([...(h.brands || []).filter((b) => brands.includes(b)), ...brands])]
+  const brandRow =
+    '<div class="makers">' +
+    ordered
+      .map((b) => '<a href="/shop?brand=' + encodeURIComponent(b) + '">' + e(b) + icon('arrowupright') + '</a>')
+      .join('') +
+    '</div>'
+  if (directory) return '<section class="wrap edition"><h1>Shop by brand</h1>' + brandRow + '</section>'
+  const featured = picked(h.featured)
+  const stars = h.featured?.length ? featured : all.filter((x) => x.featured)
+  const selected = active && picked([h.hero])[0]
+  const pair = selected || all.find((p) => p.code === 'FD0884 025') || stars[0] || all[0]
+  const turf = pair?.code === 'FD0884 025'
+  const custom = active && !!pair && (!h.hero || selected)
+  const large = (custom && h.desktop) || (turf ? '/assets/vomero.webp' : pair?.images[0])
+  const small = (custom && h.mobile) || large
+  const title = (custom && h.headline) || 'Your next pair.\nRight here.'
+  const [first, ...rest] = title.split('\n')
+  const hero = `<section class="cover ${large === '/assets/vomero.webp' ? 'field' : ''} ${small !== large ? 'mobileArtwork' : ''}">
+ ${large ? '<picture><source media="(max-width:700px)" srcset="' + e(small) + '"><img alt="' + e(pair?.title) + '" fetchpriority="high" src="' + e(large) + '"></picture>' : ''}
+ <div class="coverText"><div class="editionTag"><i></i> SNEAKER TURF PH &nbsp; / &nbsp; CAVITE</div>
+ <h1>${e(first)}<span>${e(rest.join(' '))}</span></h1>
+ <p>${e((custom && h.subtitle) || 'Discover your next everyday essential.')}</p>
+ <div class="coverButtons"><a href="${e((custom && h.primaryLink) || '/shop')}">${e((custom && h.primary) || 'Shop now')}${icon('arrowright')}</a><a href="${e((custom && h.secondaryLink) || '/new-arrivals')}">${e((custom && h.secondary) || 'Explore new arrivals')}</a></div></div>
+ ${pair ? '<a class="coverLink" href="' + href(pair) + '">' + e(pair.title) + ' &nbsp; / &nbsp; ' + php(cheapest(pair).net) + icon('arrowupright') + '</a>' : ''}</section>`
+  const latest = [...all].sort((a, b) => Date.parse(b.created) - Date.parse(a.created))
+  const top = all.filter((x) => x.sold > 0).sort((a, b) => b.sold - a.sold)
+  const winners = top.length >= 3 ? top : picked(h.staff).length ? picked(h.staff) : stars
+  const heading = (name, link = '') =>
+    '<div class="editionTitle"><h2>' +
+    e(name) +
+    '</h2>' +
+    (link ? '<a href="' + link + '">View all ' + icon('arrowright') + '</a>' : '') +
+    '</div>'
+  const products = (arr) => '<div class="productRun">' + arr.slice(0, 4).map(card).join('') + '</div>'
+  const us = sizes(all.flatMap((p) => p.variants.filter((v) => v.quantity).map((v) => v.size)))
+  const published = all
+    .flatMap((p) => p.reviews.map((r) => ({ ...r, title: p.title })))
+    .filter((r) => !h.reviews || h.reviews.includes(r.id))
+  const perks = (h.benefits || benefits).filter((x) => x[1])
+  const questions = (h.faq || faq).filter((x) => x[1])
+  const parts = {
+    brands: ordered.length && '<div class="brandBand"><strong>Shop by brand</strong>' + brandRow + '</div>',
+    arrivals: latest.length && heading('New arrivals', '/new-arrivals') + products(latest),
+    featured:
+      stars.length &&
+      heading('In focus') +
+        '<div class="spotlights">' +
+        stars
+          .slice(0, 3)
+          .map(
+            (p) =>
+              '<a href="' +
+              href(p) +
+              '">' +
+              photo(p.images[0], p.title) +
+              '<div>' +
+              e(p.title) +
+              icon('arrowupright') +
+              '</div></a>',
+          )
+          .join('') +
+        '</div>',
+    budget:
+      heading('Shop by budget') +
+      '<div class="budgetRow">' +
+      budgets
+        .map(([key, label]) => '<a href="/shop?budget=' + key + '">' + label + icon('arrowupright') + '</a>')
+        .join('') +
+      '</div>',
+    sizes:
+      us.length &&
+      heading('Find your size') +
+        ['Men', 'Women', 'Other']
+          .map((g) =>
+            us.some((s) => group(s) === g)
+              ? '<div class="sizeRow"><strong>US ' +
+                g +
+                '</strong>' +
+                us
+                  .filter((s) => group(s) === g)
+                  .map((s) => '<a href="/shop?size=' + encodeURIComponent(s) + '">' + e(s) + '</a>')
+                  .join('') +
+                '</div>'
+              : '',
+          )
+          .join(''),
+    picks: winners.length && heading(top.length >= 3 ? 'Best sellers' : 'Staff picks') + products(winners),
+    benefits:
+      perks.length &&
+      heading('Why shop with Sneaker Turf PH') +
+        '<div class="perkGrid">' +
+        perks.map(([a, b]) => '<div><strong>' + e(a) + '</strong><p>' + e(b) + '</p></div>').join('') +
+        '</div>',
+    reviews:
+      published.length &&
+      heading('Verified customer reviews') +
+        '<div class="perkGrid">' +
+        published
+          .map(
+            (r) =>
+              '<article>' +
+              (h.photos?.[r.id] ? photo(h.photos[r.id], r.title) : '') +
+              '<small>' +
+              e(r.title) +
+              ' · ' +
+              r.rating +
+              '/5</small><p>' +
+              e(r.body) +
+              '</p></article>',
+          )
+          .join('') +
+        '</div>',
+    request:
+      '<div class="requestBand"><h2>Can’t find your pair?</h2><a class="cta" href="/request">Request a pair ' +
+      icon('arrowright') +
+      '</a></div>',
+    faq:
+      questions.length &&
+      heading('Frequently asked questions') +
+        questions
+          .map(([q, a]) => '<details><summary>' + e(q) + icon('plus') + '</summary><p>' + e(a) + '</p></details>')
+          .join(''),
+  }
+  return (
+    hero +
+    [...new Set([...(h.order || []), ...Object.keys(sections)])]
+      .filter((k) => Object.hasOwn(parts, k) && parts[k] && !h.hidden?.includes(k))
+      .map((k) => '<section class="edition wrap" id="' + e(k) + '">' + parts[k] + '</section>')
+      .join('')
+  )
+}

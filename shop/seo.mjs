@@ -3,6 +3,11 @@ import { listing } from './checkout.mjs'
 import { products } from './admin.mjs'
 const titles = {
   '/': 'Sneakers in the Philippines',
+  '/shop': 'Shop sneakers',
+  '/sale': 'Sale',
+  '/new-arrivals': 'New arrivals',
+  '/brands': 'Brands',
+  '/wishlist': 'Wishlist',
   '/bag': 'Shopping bag',
   '/admin': 'Store admin',
   '/admin/login': 'Owner sign in',
@@ -26,7 +31,7 @@ for (const [k, v] of Object.entries({
   size: 'Size guide',
 }))
   titles['/info/' + k] = v
-const privatePath = ['/account', '/activate', '/admin', '/admin/login', '/bag', '/checkout', '/track']
+const privatePath = ['/wishlist', '/account', '/activate', '/admin', '/admin/login', '/bag', '/checkout', '/track']
 const href = (p) =>
   '/sneakers/' +
   p.title

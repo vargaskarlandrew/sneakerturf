@@ -22,6 +22,9 @@ import {
   fileField,
   errorView,
 } from './shared.js'
+import { editor, draft } from './editor.js'
+const trial = document.body.classList.contains('trial')
+let editing
 let preview = false,
   s,
   edited,
@@ -32,6 +35,8 @@ let preview = false,
 const owner = (path) => api('admin/' + path)
 const tabs = [
   'Overview',
+  ...(trial ? ['Test-lab'] : []),
+  'Homepage',
   'Reservations',
   'Products',
   'Inventory',
@@ -184,6 +189,28 @@ function draw() {
   const inv = s.inventory.filter((p) => match(p.title, p.code, p.brand))
   let html = ''
   switch (tab) {
+    case 'Homepage':
+      editing = s
+      html = editor(editing)
+      break
+    case 'Test-lab':
+      html = '<div id="lab"></div>'
+      if (trial)
+        import(new URL('/lab/admin.js', location.origin).href)
+          .then((m) => {
+            if ($('#lab'))
+              m.mount($('#lab'), s, refresh, (id) => {
+                const b = s.boxes.find((x) => x.id === id)
+                if (!b) return
+                actions.manual()
+                const sel = $('#manual select')
+                sel.value = b.inventory_id
+                sel.onchange()
+                $('#saleBoxes [name="box' + id + '"]').checked = true
+              })
+          })
+          .catch(() => toast('Could not load staging controls.'))
+      break
     case 'Overview':
       html = overview()
       break
@@ -329,6 +356,7 @@ function draw() {
   reminders()
 }
 function render() {
+  if (trial && tab.startsWith('Test-lab/')) tab = 'Test-lab'
   if (!tabs.includes(tab)) tab = tabs[0]
   const tools = {
     Promotions: btn('offer', '+ New campaign', 'dark'),
@@ -351,7 +379,7 @@ function render() {
     Sales: btn('manual', '+ Record sale', 'dark'),
   }
   $('#app').innerHTML =
-    `<aside>${logo}<small>${preview ? 'LOCAL PREVIEW · TEST STOCK' : 'STORE MANAGEMENT'}</small><div>${tabs.map((t) => `<a class="${t === tab ? 'selected' : ''}" href="#${t}">${t}</a>`).join('')}</div>${btn('logout', 'Sign out', 'link')}</aside>
+    `<aside>${logo}<small>${trial ? 'PRIVATE STAGING' : preview ? 'LOCAL PREVIEW · TEST STOCK' : 'STORE MANAGEMENT'}</small><div>${tabs.map((t) => `<a class="${t === tab ? 'selected' : ''}" href="#${t}">${t}</a>`).join('')}</div>${btn('logout', 'Sign out', 'link')}</aside>
  <section class="desk"><div class="headrow"><h1>${tab}</h1>${preview ? '<small>Test data only</small>' : ''}${btn('refresh', icon('refreshcw') + ' Refresh', 'outline')}</div>
  <div class="tools">${tools[tab] || ''}${['Products', 'Inventory', 'Customers', 'Orders', 'Reservations'].includes(tab) ? '<input id="find" placeholder="Search ' + tab.toLowerCase() + '" aria-label="Search" value="' + e(term) + '">' : ''}</div><div id="reviewAlerts" role="status"></div><div id="data"></div></section>`
   if ($('[name=queue]'))
@@ -383,6 +411,21 @@ async function save(path, b) {
   toast(r.message || 'Saved')
 }
 const actions = {
+  previewHome: async () => {
+    const form = $('#homepage')
+    if (!form.reportValidity()) return
+    const data = await api('content/previewHome', await draft(form, editing))
+    sessionStorage.setItem('homeDraft', JSON.stringify(data))
+    panel(
+      'Preview ready',
+      '<p>Review the hero outside its schedule. Close the preview tab to keep editing.</p>' +
+        btn('showPreview', 'Open preview', 'cta'),
+    )
+  },
+  showPreview: () => {
+    window.open('/?preview=1', '_blank')
+    $('#panel').close()
+  },
   logout,
   refresh,
   group: (id) => {
@@ -465,6 +508,7 @@ const actions = {
   },
 }
 const forms = {
+  homepage: async (_, form) => save('content/homepage', await draft(form, editing)),
   login: async (b) => {
     await api('auth/owner', b)
     location.replace('/admin' + location.hash)
@@ -512,18 +556,18 @@ const forms = {
 bind(actions, forms)
 async function boot() {
   const me = await api('store/session')
-  preview = !!me.local
+  preview = trial || !!me.local
   if (!me.admin) {
     if (location.pathname !== '/admin/login') {
-      location.replace('/admin/login')
+      location.replace('/admin/login' + location.hash)
       return
     }
     $('#app').innerHTML = `<section class="paper ownerLogin">${logo}
-    <p class="eyebrow">${preview ? 'Local preview · Test data only' : 'Owner access'}</p>
+    <p class="eyebrow">${trial ? 'Private staging' : preview ? 'Local preview · Test data only' : 'Owner access'}</p>
     <h1>Store admin</h1>
     ${location.search.includes('expired') ? '<p>Your session ended. Sign in again.</p>' : ''}
     ${location.search.includes('updated') ? '<p>Password updated. Please sign in again.</p>' : ''}
-    ${preview ? '<p>Use the preview login from <strong>owner.txt</strong>. Your live account stays separate.</p>' : ''}
+    ${trial ? '<p>Use the separate admin email and password in your tester file.</p>' : preview ? '<p>Use the preview login from <strong>owner.txt</strong>. Your live account stays separate.</p>' : ''}
     <form id="login">${ownerEmail()}${passwordField('password', 'Password')}${otpField()}${submit('Sign in')}</form>
     <div class="tools">${btn('forgot', 'Forgot password?', 'link')}<a class="link" href="/">Back to shop</a></div></section>`
     return
@@ -560,6 +604,7 @@ function passwordField(k, label) {
   )
 }
 actions.forgot = () => {
+  if (trial) return panel('Test access', 'Use your private staging login. Password recovery emails are disabled.')
   if (preview)
     return panel(
       'Recover preview access',
@@ -631,7 +676,7 @@ const update = async () => {
       toast('Refresh failed. Check the connection.')
     }
 }
-setInterval(update, 30000)
+setInterval(update, trial ? 5000 : 30000)
 onChange(update)
 boot().catch(errorView)
 window.addEventListener('pageshow', (ev) => {
@@ -766,7 +811,7 @@ Object.assign(actions, {
     }
     panel(
       o.choices[k],
-      `<form id="transition"><p>${o.ref} · ${php(o.total)} · ${e(o.method.type)}<br>${warn[k] || ''}</p>
+      `<form id="transition"><p>${o.ref} · ${php(o.total)} · ${e(o.method.type)}<br>${trial && k === 'approve' ? 'Test mode · Compare the simulated amount and sample proof. Do not transfer money.' : warn[k] || ''}</p>
  <input type="hidden" name="action" value="${k}">
  ${ship ? f('courier', 'Courier', o.courier, 'text', 'required list="couriers"') + '<datalist id="couriers">' + ['J&T Express', 'LBC', 'Flash Express', 'Lalamove', 'GrabExpress'].map((x) => '<option>' + e(x) + '</option>').join('') + '</datalist>' + f('waybill', 'Tracking number', o.waybill) : ''}
  ${k === 'approve' ? price('amount', 'Amount actually received ₱', '') : ''}
@@ -849,6 +894,7 @@ Object.assign(actions, {
     )
   },
   method: (type) => {
+    if (trial) return panel('Test mode', 'Only simulated payment details are enabled here.')
     const a = s.settings.payments.find((x) => x.type === type) || {}
     formPanel(
       type,

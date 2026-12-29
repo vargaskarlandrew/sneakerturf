@@ -21,14 +21,14 @@ export function application(pool, config) {
         directives: {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
-          imgSrc: ["'self'", 'https:', 'data:'],
+          imgSrc: config.staging ? ["'self'", 'data:'] : ["'self'", 'https:', 'data:'],
           styleSrc: ["'self'", "'unsafe-inline'"],
           formAction: ["'self'"],
           frameAncestors: ["'none'"],
           upgradeInsecureRequests: local ? null : [],
         },
       },
-      referrerPolicy: { policy: 'no-referrer' },
+      referrerPolicy: { policy: config.staging ? 'same-origin' : 'no-referrer' },
       strictTransportSecurity: !local,
     }),
   )
@@ -97,6 +97,19 @@ export function application(pool, config) {
       ?.split('; ')
       .find((x) => x.startsWith(cookieName + '='))
       ?.slice(cookieName.length + 1)
+  for (const [from, to] of Object.entries({
+    '/cart': '/bag',
+    '/contact': '/info/contact',
+    '/about': '/info/about',
+    '/faq': '/#faq',
+  }))
+    app.get(from, (req, res) => res.redirect(302, to))
+  app.get('/product/:slug', (req, res) =>
+    res.redirect(
+      302,
+      '/sneakers/' + encodeURIComponent(req.params.slug) + new URL(req.originalUrl, origin).search,
+    ),
+  )
   app.get('/admin', async (req, res, next) => {
     const token = cookie(req)
     if (!token || !(await tx(pool, async (d) => (await identity(d, token)).admin)))
@@ -118,6 +131,7 @@ export function application(pool, config) {
     express.raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: '4mb' }),
     async (req, res) => {
       const scope = req.params.scope
+      check(!(config.staging && scope === 'payment'), 'Only the built-in sample payment graphic is allowed.', 403)
       check(
         Buffer.isBuffer(req.body) && ['product', 'payment', 'banner', 'proof', 'request'].includes(scope),
         'Upload JPEG, PNG or WebP.',
@@ -166,6 +180,18 @@ export function application(pool, config) {
   app.post('/api/:area/:action', express.json({ limit: '600kb' }), async (req, res) => {
     check(req.body && typeof req.body === 'object' && !Array.isArray(req.body))
     const { area, action } = req.params
+    if (config.staging) {
+      if (area === 'auth' && action === 'owner')
+        check(
+          String(req.body.email).trim().toLowerCase() === req.trial?.email,
+          'Use your own staging administrator.',
+          403,
+        )
+      if (area === 'auth' && action === 'signup')
+        check(String(req.body.email).toLowerCase().endsWith('.test'), 'Use a fictional .test email.')
+      if (area === 'content' && action === 'method')
+        check(false, 'Payment instructions are locked to simulation mode.', 403)
+    }
     if (
       area === 'auth' &&
       ['signup', 'recover', 'login', 'owner', 'ownerRecover', 'ownerChange', 'ownerReset'].includes(action) &&
@@ -185,7 +211,8 @@ export function application(pool, config) {
     const result = await tx(pool, async (d) => {
       d.u = await identity(d, cookie(req))
       let result
-      if (area === 'auth') result = await auth(d, action, req.body, config)
+      if (area === 'auth')
+        result = await auth(d, action, req.body, config.staging ? { local: true, staging: true } : config)
       else if (area === 'admin') {
         admin(d.u)
         result = await adminActions(d, action, req.body)

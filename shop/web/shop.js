@@ -22,6 +22,8 @@ import {
   fileField,
   errorView,
 } from './shared.js'
+import { landing, budgets, inBudget } from './landing.js'
+const trial = document.body.classList.contains('trial')
 const run = (action, b) => api('store/' + action, b)
 const path = location.pathname
 const params = new URLSearchParams(location.search)
@@ -81,7 +83,31 @@ let S,
   orderDraft = {},
   voucher = '',
   request = ''
-const collection = params.get('view') || 'All pairs'
+const views = {
+  '/shop': 'All pairs',
+  '/sale': 'On sale',
+  '/new-arrivals': 'New arrivals',
+  '/wishlist': 'Wishlist',
+}
+const browse =
+  !!views[path] ||
+  (path === '/' &&
+    (location.hash === '#shop' ||
+      ['q', 'view', 'brand', 'size', 'budget', 'category', 'sort'].some((k) => params.has(k))))
+const collection = params.get('view') || views[path] || 'All pairs'
+const nav = () =>
+  [
+    ['/', 'Home'],
+    ['/shop', 'Shop'],
+    ['/new-arrivals', 'New arrivals'],
+    ['/brands', 'Brands'],
+    ['/sale', 'Sale'],
+    ['/track', 'Track order'],
+  ]
+    .map(
+      ([to, title]) => '<a href="' + to + '" ' + (to === path ? 'aria-current="page"' : '') + '>' + title + '</a>',
+    )
+    .join('')
 const search = (p) => [p.title, p.brand, p.code, p.colorway, p.category].join(' ').toLowerCase()
 const matches = (p, q) =>
   q
@@ -105,22 +131,23 @@ function countdown() {
 }
 function header() {
   const a = S.settings
-  return `<div class="notice">${S.local ? '<b>LOCAL PREVIEW</b>' : ''} ${e(a.announcement)}</div>
- <header class="wrap">${logo}<nav id="shopnav"><a href="/#shop">Shop</a><a href="/?view=New+arrivals#shop">New arrivals</a><a href="/?view=Best+sellers#shop">Best sellers</a></nav>
- <div class="actions">${ctl('search', 'search', 'Search sneakers')}<a class="icon" href="/?view=Wishlist#shop" aria-label="Wishlist">${icon('heart')}</a>
+  const notice = a.announcement
+  return `${S.local || notice ? '<div class="notice">' + (S.local ? '<b>LOCAL PREVIEW</b>' : '') + e(notice ? a.announcement : '') + '</div>' : ''}
+ <header class="wrap">${logo}<nav id="shopnav">${nav()}</nav>
+ <div class="actions">${ctl('search', 'search', 'Search sneakers')}<a class="icon" href="/wishlist" aria-label="Wishlist">${icon('heart')}</a>
  <a class="icon account" href="/account" aria-label="Account">${icon('userround')}</a>
  <a class="icon" href="/bag" aria-label="Shopping bag">${icon('shoppingbag')}<sup id="count"></sup></a>${ctl('menu', 'menu', 'Menu')}</div></header>`
 }
 function footer() {
   const a = S.settings
-  return `<footer class="wrap"><div>${logo}<p>${e(a.address)}</p>${[
+  return `<footer class="wrap"><div>${logo}<p>${e(a.address)}</p><p>${e(a.contact)}</p>${[
     ['instagram', 'Instagram'],
     ['facebook', 'Facebook'],
     ['messenger', 'Messenger'],
   ]
     .map(([k, t]) => (a[k] ? external(a[k], t) : ''))
     .join('')}</div>
- <div><strong>Shop</strong><a href="/#shop">All sneakers</a><a href="/request">Request a pair</a><a href="/account">My account</a><a href="/track">Track an order</a></div>
+ <div><strong>Shop</strong><a href="/shop">All sneakers</a><a href="/request">Request a pair</a><a href="/account">My account</a><a href="/track">Track an order</a></div>
  <div><strong>Customer care</strong>${Object.entries(pages)
    .slice(0, 6)
    .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
@@ -130,42 +157,7 @@ function footer() {
    .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
    .join('')}</div></footer>`
 }
-function hero() {
-  const deal =
-    S.offers.find((p) => p.image && p.kind !== 'Drop' && (!p.product || P(p.product))) ||
-    S.offers.find((p) => p.kind !== 'Drop' && !p.minimum && !p.brand && !p.product)
-  const featured = available().find((p) => p.code === 'FD0884 025')
-  const holiday = deal?.image === '/assets/christmas-2026.webp'
-  const art = deal?.image || (featured ? '/assets/vomero.webp' : '')
-  const title = deal
-    ? deal.kind === 'Percent'
-      ? deal.amount + '% off'
-      : deal.kind === 'Fixed'
-        ? php(deal.amount) + ' off'
-        : deal.kind === 'Shipping'
-          ? 'Free delivery'
-          : deal.title
-    : featured
-      ? 'Nike Vomero 5'
-      : 'Sneaker Turf PH'
-  const promoLink =
-    deal?.product && P(deal.product)
-      ? href(P(deal.product))
-      : deal?.brand
-        ? '/?brand=' + encodeURIComponent(deal.brand) + '#shop'
-        : '#shop'
-  const sub = deal
-    ? (deal.product ? P(deal.product)?.title || 'Selected pairs' : deal.brand || 'All pairs') +
-      (deal.minimum ? ' · Min. ' + php(deal.minimum) : '') +
-      (holiday ? ' · Until Dec 31' : ' · Ends ' + date(deal.ends))
-    : featured
-      ? 'Photon Dust  /  ' + php(cheapest(featured).net)
-      : 'Dasmariñas City, Cavite'
-  return `<section class="wrap hero" id="${holiday ? 'christmas' : 'feature'}">${art ? photo(art, '', 'fetchpriority="high" class="hero-art"') : ''}<div class="eyebrow">${holiday ? icon('gift') : '<i></i>'}${e(deal && deal.kind !== 'Banner' ? deal.title : 'Turf spotlight')}</div>
- <h1 id="saleTitle" class="${title.length > 10 ? 'long' : ''}">${e(title)}</h1><p>${e(sub)}</p>
- <a class="cta" id="shopSale" href="${deal ? promoLink : featured ? href(featured) : '#shop'}">${deal ? 'Shop now' : featured ? 'View pair' : 'Browse sneakers'}${icon('arrowupright')}</a>
- ${deal ? '<div class="time">' + icon('clock') + ' <span data-until="' + deal.ends + '"></span></div>' : ''}</section>`
-}
+
 function card(p) {
   const s = stock(p),
     v = cheapest(p)
@@ -179,11 +171,11 @@ function card(p) {
           ? 'Featured'
           : ''
   return `<article class="pair"><a href="${href(p)}"><div class="photo">${photo(p.images[0], p.title)}${tag ? '<span class="flag">' + tag + '</span>' : ''}</div>
- <small class="sku">${e(p.brand)} · ${e(p.code)}</small><h3>${e(p.title)}</h3>${price(v)}</a>
+ <small class="sku">${e(p.brand)} · ${e(p.code)}</small><h3>${e(p.title)}</h3>${p.colorway && !p.title.includes(p.colorway) ? '<div class="tone">' + e(p.colorway) + '</div>' : ''}${price(v)}</a>
  <div class="chips">${sizes(variants(p).map((v) => v.size))
    .map((x) => `<a href="${href(p)}?size=${encodeURIComponent(x)}">US ${e(x)}</a>`)
    .join('')}</div>
- ${heart(p)}</article>`
+ ${heart(p)}${btn('quick', 'Quick view', 'quick', p.id)}</article>`
 }
 function heart(p) {
   return `<button class="save icon" aria-label="Save ${e(p.title)}" aria-pressed="${S.saved.includes(p.id)}" data-act="wish" data-id="${p.id}">${icon('heart')}</button>`
@@ -197,10 +189,8 @@ function home() {
     (p) =>
       p.kind !== 'Drop' && (p.kind === 'Banner' || p.minimum || p.brand || p.product || p.kind === 'Shipping'),
   )
-  return (
-    hero() +
-    `<section id="shop" class="wrap">
- <div class="jump">${modes.map((m) => `<a class="${m === collection ? 'active' : ''}" href="/?view=${encodeURIComponent(m)}#shop">${m}</a>`).join('')}</div>
+  return `<section id="shop" class="wrap"><h1 class="collectionName">${e(collection)}</h1>
+ <div class="jump">${modes.map((m) => `<a class="${m === collection ? 'active' : ''}" href="/shop?view=${encodeURIComponent(m)}#shop">${m}</a>`).join('')}</div>
  <form id="filters"><div id="brands">${['', ...uniq(items.map((p) => p.brand)).sort()].map((b) => btn('brand', e(b || 'All brands'), '', b)).join('')}</div>
  <div class="filterrow">${filter(
    'size',
@@ -208,6 +198,7 @@ function home() {
    sizes(items.flatMap((p) => variants(p).map((v) => v.size))).map((x) => [x, 'US ' + x]),
  )}
  ${filter('budget', 'Budget', [
+   ...budgets,
    ['3000', 'Up to ₱3,000'],
    ['4000', 'Up to ₱4,000'],
    ['5000', 'Up to ₱5,000'],
@@ -221,9 +212,8 @@ function home() {
    ['high', 'Price ↓'],
  ])}
  ${ctl('refresh', 'refreshcw', 'Refresh stock')}</div></form>
- <div class="headrow" id="resultbar"><span id="matched"></span><a class="link" href="/#shop">Clear filters</a></div><div id="grid"></div></section>
+ <div class="headrow" id="resultbar"><span id="matched"></span><a class="link" href="/shop">Clear filters</a></div><div id="grid"></div></section>
  ${[...drops, ...banners].map((p) => `<section class="wrap drop">${p.image ? photo(p.image, '') : ''}<div><small>${p.kind === 'Drop' ? 'UPCOMING DROP' : 'STORE PROMO'}</small><h2>${e(p.title)}</h2>${p.kind === 'Percent' ? p.amount + '% off · ' : p.kind === 'Fixed' ? php(p.amount) + ' off · ' : p.kind === 'Shipping' ? 'Free shipping · ' : ''}${e(P(p.product)?.title || p.brand || '')} ${p.minimum ? 'Minimum ' + php(p.minimum) + ' · ' : ''}${date(p.kind === 'Drop' ? p.starts : p.ends)} <b data-until="${p.kind === 'Drop' ? p.starts : p.ends}"></b></div></section>`).join('')}`
-  )
 }
 function grid() {
   const form = $('#filters')
@@ -243,14 +233,7 @@ function grid() {
     )
       return false
     if (!matches(p, q) || (category && category !== p.category) || (brand && brand !== p.brand)) return false
-    return (
-      (!size && !budget) ||
-      variants(p).some(
-        (v) =>
-          (!size || size === v.size) &&
-          (!budget || (budget === 'more' ? v.net > 600000 : v.net <= Number(budget) * 100)),
-      )
-    )
+    return (!size && !budget) || variants(p).some((v) => (!size || size === v.size) && inBudget(budget, v.net))
   })
   pool.sort((a, b) =>
     mode === 'sold'
@@ -278,7 +261,7 @@ function product(p) {
     .filter((x) => x.id !== p.id)
     .sort((a, b) => Number(b.brand === p.brand) - Number(a.brand === p.brand))
     .slice(0, 4)
-  return `<section class="wrap product"><a class="back" href="/#shop">${icon('arrowleft')} All sneakers</a>
+  return `<section class="wrap product"><a class="back" href="/shop">${icon('arrowleft')} All sneakers</a>
  <div class="pdp"><div><div class="gallery">${list(
    p.images.map(
      (src, i) =>
@@ -335,7 +318,7 @@ function bag() {
       '<p>Use a separate customer session for checkout.</p>' + btn('logout', 'Sign out', 'outline'),
     )
   if (!S.items.length)
-    return '<section class="paper"><h1>Your bag is empty</h1><a class="cta" href="/#shop">Explore sneakers</a></section>'
+    return '<section class="paper"><h1>Your bag is empty</h1><a class="cta" href="/shop">Explore sneakers</a></section>'
   const checking = path === '/checkout'
   return `<section class="wrap page"><h1>${checking ? 'Checkout' : 'Your bag'}</h1><div class="checkout"><div>
  ${S.items
@@ -359,7 +342,7 @@ function bag() {
  ${checking ? '' : `<div>${btn('minus', '−', 'outline', variant)} ${qty} ${btn('plus', '+', 'outline', variant)}<br>${btn('remove', 'Remove', 'link', variant)}</div>`}</div>`
    })
    .join('')}
- ${checking ? '<a class="link" href="/bag">Edit bag</a>' : '<a class="link" href="/#shop">Continue shopping</a>'}
+ ${checking ? '<a class="link" href="/bag">Edit bag</a>' : '<a class="link" href="/shop">Continue shopping</a>'}
  <form id="delivery">${
    checking
      ? '<h2>Contact & delivery</h2>' +
@@ -469,10 +452,34 @@ const actions = {
   logout,
   refresh: () => location.reload(),
   close: () => $('#panel').close(),
+  quick: (id) => {
+    const p = P(id)
+    panel(
+      p.title,
+      '<div class="quickPhoto">' +
+        photo(p.images[0], p.title) +
+        '</div><p>' +
+        e(p.code) +
+        ' · ' +
+        e(p.colorway) +
+        '</p>' +
+        price(cheapest(p)) +
+        '<div class="chips">' +
+        (sizes(variants(p).map((v) => v.size))
+          .map((x) => '<a href="' + href(p) + '?size=' + encodeURIComponent(x) + '">US ' + e(x) + '</a>')
+          .join('') || 'Sold out') +
+        '</div><a class="cta" href="' +
+        href(p) +
+        '">View details</a>',
+    )
+  },
   menu: () =>
     panel(
       'Explore',
-      `<div class="flow"><a href="/account">My account</a>${modes.map((m) => '<a href="/?view=' + encodeURIComponent(m) + '#shop">' + m + '</a>').join('')}<a href="/request">Request a pair</a><a href="/info/order">How to order</a><a href="/track">Track order</a></div>`,
+      `<div class="flow">${nav()}<a href="/account">My account</a>${modes
+        .filter((m) => !['New arrivals', 'On sale', 'All pairs'].includes(m))
+        .map((m) => '<a href="/shop?view=' + encodeURIComponent(m) + '#shop">' + m + '</a>')
+        .join('')}<a href="/request">Request a pair</a><a href="/info/order">How to order</a></div>`,
     ),
   search: () => {
     panel(
@@ -501,7 +508,7 @@ const actions = {
   brand: (id) => {
     params.set('brand', id)
     grid()
-    history.replaceState(null, '', '/?' + params + '#shop')
+    history.replaceState(null, '', (views[path] ? path : '/shop') + '?' + params + '#shop')
   },
   wish: async (id) => {
     Object.assign(S, await run('wish', { id, remove: S.saved.includes(id) }))
@@ -590,7 +597,7 @@ const actions = {
   },
 }
 const forms = {
-  searchForm: (b) => location.assign('/?q=' + encodeURIComponent(b.q) + '#shop'),
+  searchForm: (b) => location.assign('/shop?q=' + encodeURIComponent(b.q) + '#shop'),
   voucher: async (b) => {
     voucher = b.code.trim()
     await calculate()
@@ -629,7 +636,26 @@ async function init(next) {
     }
   } catch {}
   let content = ''
-  if (path === '/') content = home()
+  const preview = path === '/' && S.me?.admin && params.get('preview') === '1'
+  if (preview) {
+    const draft = JSON.parse(sessionStorage.getItem('homeDraft') || 'null')
+    if (draft)
+      Object.assign(S.settings, {
+        homepage: draft,
+        announcement: draft.announcement,
+        address: draft.address,
+        contact: draft.contact,
+        instagram: draft.instagram,
+        facebook: draft.facebook,
+        messenger: draft.messenger,
+      })
+    else return location.replace('/admin#Homepage')
+  }
+  if (browse) content = home()
+  else if (path === '/' || path === '/brands')
+    content =
+      (preview ? '<div class="notice">Draft preview · <a href="/admin#Homepage">Back to editor</a></div>' : '') +
+      landing(S, { card, stock, href, cheapest, photo, sizes }, path === '/brands', preview)
   else if (/^\/sneakers\/[a-z0-9-]+$/.test(path) && P(path.slice(-36))) content = product(P(path.slice(-36)))
   else if (['/bag', '/checkout'].includes(path)) content = bag()
   else content = await extraPage()
@@ -640,9 +666,10 @@ async function init(next) {
   if ($('#filters'))
     $('#filters').onchange = () => {
       for (const [k, v] of Object.entries(vals($('#filters')))) params.set(k, String(v))
-      history.replaceState(null, '', '/?' + params + '#shop')
+      history.replaceState(null, '', (views[path] ? path : '/shop') + '?' + params + '#shop')
       grid()
     }
+  if (!next && location.hash === '#faq') $('#faq')?.scrollIntoView()
   if (!next && location.hash === '#shop') $('#shop')?.scrollIntoView()
   if ($('#savedAddresses')) {
     const addresses = await api('account/addresses')
@@ -688,7 +715,14 @@ setInterval(countdown, 15000)
 init().catch(errorView)
 let syncing = false
 async function sync() {
-  if (!S || (!prod && path !== '/') || document.hidden || syncing || $('#panel').open) return
+  if (
+    !S ||
+    (!prod && path !== '/' && !browse && path !== '/brands') ||
+    document.hidden ||
+    syncing ||
+    $('#panel').open
+  )
+    return
   syncing = true
   try {
     const next = await run('catalog', { revision: S.revision })
@@ -703,8 +737,12 @@ async function sync() {
     syncing = false
   }
 }
-setInterval(sync, 30000)
-if (path === '/' || path.startsWith('/sneakers/')) onChange(sync)
+setInterval(sync, trial ? 5000 : 30000)
+if (browse || path === '/' || path === '/brands' || path.startsWith('/sneakers/')) onChange(sync)
+if (path === '/')
+  addEventListener('hashchange', () => {
+    if (location.hash === '#shop' && !browse) location.replace('/shop')
+  })
 document.addEventListener('visibilitychange', sync)
 window.addEventListener('pageshow', (ev) => {
   if (ev.persisted) location.reload()
@@ -799,7 +837,7 @@ async function tracking() {
     setInterval(tick, 500)
     setTimeout(tick, 0)
   }
-  setInterval(syncTime, 15000)
+  setInterval(syncTime, document.body.classList.contains('trial') ? 5000 : 15000)
   document.addEventListener('visibilitychange', syncTime)
   const groups = new Map()
   for (const item of o.items) {
@@ -839,7 +877,7 @@ async function tracking() {
     ${
       o.payable
         ? `<div id="paymentDirections"><p class="prose">${e(m.instructions)}</p><strong>${e(m.account)}</strong>${m.qr ? '<div id="merchantQR">Loading merchant QR…</div>' : ''}
-    <form id="proof" data-revision="${o.revision}">${f('reference', 'Transaction reference')}${fileField('Upload Proof of Payment · JPEG, PNG or WebP up to 4 MB', 'photo', true)}
+    ${document.body.classList.contains('trial') ? '<p>Save a sample receipt and attach it below. <a class="link" download href="/samples/sample-a.png">Sample A</a> · <a class="link" download href="/samples/sample-b.png">Sample B</a></p>' : ''}<form id="proof" data-revision="${o.revision}">${f('reference', 'Transaction reference')}${fileField('Upload Proof of Payment · JPEG, PNG or WebP up to 4 MB', 'photo', true)}
     <small>Choosing an image does not submit it. Wait for the Under Review confirmation.</small>${submit('Confirm Payment Submission')}</form></div>`
         : o.payment === 'Unpaid' && !['Cancelled', 'Returned', 'Expired'].includes(o.state)
           ? '<p>' +
@@ -926,7 +964,7 @@ async function accountPage() {
   profile = await api('account/profile')
   return paper(
     S.me.name,
-    `<p>${e(S.me.email)}</p><div class="tools">${btn('profile', 'Edit name', 'outline')}${btn('logout', 'Sign out', 'link')}<a class="link" href="/?view=Wishlist#shop">Wishlist</a></div>
+    `<p>${e(S.me.email)}</p><div class="tools">${btn('profile', 'Edit name', 'outline')}${btn('logout', 'Sign out', 'link')}<a class="link" href="/wishlist">Wishlist</a></div>
  <h2>Saved addresses</h2>${list(
    profile.addresses.map(
      ({ id, details: a }) =>
@@ -977,8 +1015,16 @@ const updateAccount = async (k, b) => {
   await api('account/' + k, b)
   location.reload()
 }
-const mailLink = async (k, b) =>
-  panel('Email verification', '<p>' + e((await api('auth/' + k, b)).message) + '</p>')
+const mailLink = async (k, b) => {
+  const r = await api('auth/' + k, b)
+  panel(
+    'Email verification',
+    '<p>' +
+      e(r.message) +
+      '</p>' +
+      (r.activation ? '<a class="cta" href="' + e(r.activation) + '">Open test activation</a>' : ''),
+  )
+}
 Object.assign(actions, {
   register: () => mailForm(true),
   recover: () => mailForm(false),
@@ -1075,7 +1121,7 @@ function information() {
       e(a.pages[key] || defaults[key]) +
       '</p><p>' +
       extra +
-      '</p><a class="link" href="/#shop">Browse sneakers</a>',
+      '</p><a class="link" href="/shop">Browse sneakers</a>',
   )
 }
 Object.assign(actions, {
@@ -1114,7 +1160,7 @@ Object.assign(actions, {
 })
 const send = async (k, b) => {
   const r = await api('content/' + k, b)
-  panel('Sneaker Turf PH', '<p>' + e(r.message) + '</p><a class="link" href="/#shop">Explore sneakers</a>')
+  panel('Sneaker Turf PH', '<p>' + e(r.message) + '</p><a class="link" href="/shop">Explore sneakers</a>')
 }
 Object.assign(forms, {
   request: async (b) =>

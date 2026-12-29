@@ -145,7 +145,46 @@ export async function content(d, key, b) {
       )
   } else {
     const s = (await d.one('select config from settings for update')).config
-    if (key === 'settings') {
+    if (key === 'homepage' || key === 'previewHome') {
+      const h = {}
+      for (const key of [
+        'headline',
+        'subtitle',
+        'primary',
+        'secondary',
+        'announcement',
+        'instagram',
+        'messenger',
+        'facebook',
+        'contact',
+        'address',
+      ])
+        h[key] = str(b[key], key === 'headline' ? 85 : 240, false)
+      for (const k of ['instagram', 'messenger', 'facebook']) s[k] = url(h[k])
+      for (const k of ['announcement', 'contact', 'address']) s[k] = h[k]
+      for (const key of ['primaryLink', 'secondaryLink'])
+        h[key] = pick(b[key], ['/shop', '/new-arrivals', '/sale', '/brands', '/request'])
+      for (const key of ['desktop', 'mobile']) h[key] = await photo(d, b[key], 'banner')
+      for (const key of ['starts', 'ends', 'noticeEnds']) h[key] = b[key] ? when(b[key]) : null
+      check(!h.starts || !h.ends || h.ends > h.starts, 'End must follow start.')
+      h.hero = b.hero ? uuid(b.hero) : ''
+      for (const key of ['staff', 'featured', 'brands', 'order', 'hidden', 'reviews']) {
+        check(Array.isArray(b[key]) && b[key].length <= 200)
+        h[key] = [...new Set(b[key].map((x) => str(x, 75)))]
+      }
+      h.photos = {}
+      for (const id of h.reviews) {
+        check(await d.one('select 1 from reviews where approved and id=$1', uuid(id)), 'Only approved reviews.')
+        if (b.photos?.[id]) h.photos[id] = await photo(d, b.photos[id], 'banner')
+      }
+      for (const k of ['faq', 'benefits']) {
+        check(Array.isArray(b[k]) && b[k].length <= 18)
+        h[k] = b[k].map((x) => [str(x[0], 120), str(x[1], 800, false)])
+      }
+      if (key === 'previewHome')
+        return { ...h, instagram: s.instagram, messenger: s.messenger, facebook: s.facebook }
+      s.homepage = h
+    } else if (key === 'settings') {
       for (const k of ['instagram', 'facebook', 'messenger']) s[k] = url(b[k])
       for (const k of ['announcement', 'address', 'contact']) s[k] = str(b[k], 350, false)
       s.alerts = b.alerts ? email(b.alerts) : ''

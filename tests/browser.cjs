@@ -45,7 +45,7 @@ async function check(engine, pool, password) {
       }
       await mobile.setViewportSize({ width: 390, height: 845 })
     }
-    await mobile.goto('/')
+    await mobile.goto('/shop')
     await mobile.waitForSelector('footer a[href="/admin"]')
     await mobile.waitForSelector('.pair')
     await fit(mobile)

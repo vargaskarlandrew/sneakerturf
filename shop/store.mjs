@@ -57,7 +57,7 @@ export async function page(pool, config, req, res) {
   if (res.headersSent) return
   res.type('html')
     .send(`<!doctype html><html lang="en-PH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}
- <link rel="icon" href="/logo.png"><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/ui/shop.css"></head>
- <body class="${owner ? 'owner' : ''}"><main id="app"><div role="status" class="loading">Loading Sneaker Turf…</div></main><dialog id="panel"></dialog><div id="toast" role="status" hidden></div>
+ <link rel="icon" href="/logo.png"><link rel="stylesheet" href="/catalog.css"><link rel="stylesheet" href="/ui/shop.css"><link rel="stylesheet" href="/ui/landing.css"></head>
+ <body class="${owner ? 'owner' : ''}${config.staging ? ' trial' : ''}">${config.staging ? '<div class="testbar"><strong>TEST MODE</strong><span>STAGING WEBSITE — TEST ORDERS ONLY. NO REAL PAYMENTS.</span><form action="/exit-test" method="post"><button>Exit test</button></form></div>' : ''}<main id="app"><div role="status" class="loading">Loading Sneaker Turf…</div></main><dialog id="panel"></dialog><div id="toast" role="status" hidden></div>
  <script type="module" src="/ui/${owner ? 'admin' : 'shop'}.js"></script></body></html>`)
 }

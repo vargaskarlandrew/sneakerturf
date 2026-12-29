@@ -80,6 +80,7 @@ export async function api(path, data = {}) {
     throw Error('Please sign in again.')
   }
   const j = await r.json().catch(() => ({ error: 'Please check your connection and try again.' }))
+  if (j.gate) location.reload()
   if (!r.ok || j.error) throw Error(j.error || 'Request failed.')
   return j
 }
@@ -105,6 +106,7 @@ export function bind(actions, forms) {
     }
   })
   document.addEventListener('submit', async (e) => {
+    if (e.target instanceof HTMLFormElement && e.target.closest('.testbar')) return
     e.preventDefault()
     const f = e.target
     if (!(f instanceof HTMLFormElement) || f.dataset.busy) return
@@ -133,7 +135,7 @@ export function errorView(err) {
     '</p><a href="/">Try again</a></section>'
 }
 export function onChange(handler) {
-  if (!window.EventSource) return
+  if (!window.EventSource || document.body.classList.contains('trial')) return
   let pending
   const source = new EventSource('/changes')
   source.onmessage = () => {
@@ -143,21 +145,22 @@ export function onChange(handler) {
   addEventListener('pagehide', () => source.close(), { once: true })
 }
 
-document.addEventListener(
-  'error',
-  (ev) => {
-    const target = ev.target
-    if (!(target instanceof HTMLImageElement) || !target.closest('#app,#panel')) return
-    if (target.hasAttribute('srcset')) {
-      target.removeAttribute('srcset')
-      target.src = target.getAttribute('src')
-      return
-    }
-    const hint = document.createElement('span')
-    hint.className = 'quiet'
-    hint.textContent =
-      target.alt === 'Merchant QR' ? 'QR unavailable. Contact the store before paying.' : 'Image unavailable'
-    target.replaceWith(hint)
-  },
-  true,
-)
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'error',
+    (ev) => {
+      const target = ev.target
+      if (!(target instanceof HTMLImageElement) || !target.closest('#app,#panel')) return
+      if (target.hasAttribute('srcset')) {
+        target.removeAttribute('srcset')
+        target.src = target.getAttribute('src')
+        return
+      }
+      const hint = document.createElement('span')
+      hint.className = 'quiet'
+      hint.textContent =
+        target.alt === 'Merchant QR' ? 'QR unavailable. Contact the store before paying.' : 'Image unavailable'
+      target.replaceWith(hint)
+    },
+    true,
+  )

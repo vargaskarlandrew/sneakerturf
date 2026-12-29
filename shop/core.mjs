@@ -54,6 +54,8 @@ export async function tx(pool, work) {
     await db.query(
       "set local role turf_shop; set local search_path=shop,public; set local timezone='Asia/Manila'; set local lock_timeout='6s'; set local statement_timeout='15s'",
     )
+    // Staging readers can run concurrently but must finish before the fixture reset.
+    if (pool.stagingLock) await db.query('select pg_advisory_xact_lock_shared($1)', [pool.stagingLock])
     const rows = async (sql, ...p) => (await db.query(sql, p)).rows
     const one = async (...a) => (await rows(...a))[0]
     const val = await work({ one, rows })
@@ -174,6 +176,8 @@ export async function auth(d, path, b, config) {
         'Use the secure link within 30 minutes to set your password. If you did not request this, ignore this email.',
         '/activate#' + key,
       )
+      if (config.staging && path === 'signup')
+        return { message: 'Test inbox · No email sent.', activation: '/activate#' + key }
     }
     return {
       message: config.local
