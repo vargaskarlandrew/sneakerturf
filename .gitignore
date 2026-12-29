@@ -6,6 +6,10 @@ dist/
 *.log
 .env*
 !.env.example
+!.env.shop.example
 .dev.vars*
 catalog/config.js
 catalog-public/
+
+.shop-data/
+output/playwright/

@@ -1,0 +1,974 @@
+import {
+  onChange,
+  $,
+  esc as e,
+  api,
+  btn,
+  submit,
+  box,
+  select,
+  field as f,
+  vals,
+  logo,
+  icon,
+  peso,
+  php,
+  date,
+  panel,
+  bind,
+  logout,
+  toast,
+  list,
+  upload,
+  fileField,
+  errorView,
+} from './shared.js'
+const run = (action, b) => api('store/' + action, b)
+const path = location.pathname
+const params = new URLSearchParams(location.search)
+const P = (id) => S.inventory.find((p) => p.id === id)
+const V = (id) => S.inventory.flatMap((p) => p.variants).find((v) => v.id === id)
+const stock = (p) => p.variants.reduce((sum, v) => sum + v.quantity, 0)
+const variants = (p) => p.variants.filter((v) => v.quantity)
+const cheapest = (p) => [...(stock(p) ? variants(p) : p.variants)].sort((a, b) => a.net - b.net)[0]
+const href = (p) =>
+  '/sneakers/' +
+  p.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') +
+  '-' +
+  p.id
+const ig = () => S.settings.instagram || 'https://www.instagram.com/sneaker_turf/'
+const external = (url, text) => `<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${text}</a>`
+const localList = (k) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(k))
+    return Array.isArray(v) ? v : []
+  } catch {
+    return []
+  }
+}
+const remember = (k, l) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(l))
+  } catch {}
+}
+function responsive(url, extra) {
+  const v = S?.inventory.flatMap((p) => p.variants).find((v) => v.image_url === url)
+  if (!v || !url.includes('/storage/v1/object/public/sneaker-images/') || extra.includes('high')) return ''
+  return 'srcset="/thumb/' + v.id + '/360 360w, /thumb/' + v.id + '/720 720w" sizes="(max-width:640px) 45vw, 24vw"'
+}
+const photo = (url, title, extra = 'loading="lazy"') =>
+  url
+    ? `<img src="${e(url)}" alt="${e(title)}" ${url.startsWith('/media/') ? 'srcset="' + e(url) + '?w=360 360w, ' + e(url) + '?w=720 720w, ' + e(url) + ' 1600w" sizes="(max-width:640px) 90vw, 45vw"' : responsive(url, extra)} ${extra}>`
+    : '<span class="quiet">Photo unavailable</span>'
+const price = (v) =>
+  v
+    ? `<span class="cost ${v.net < v.price * 100 ? 'cut' : ''}">${php(v.net)} ${v.net < Math.round(v.price * 100) ? '<del>' + peso(v.price) + '</del>' : ''}</span>`
+    : ''
+const uniq = (a) => [...new Set(a)]
+const sizes = (a) =>
+  uniq(a).sort(
+    (a, b) =>
+      Number(a.endsWith('W')) - Number(b.endsWith('W')) || parseFloat(a) - parseFloat(b) || a.localeCompare(b),
+  )
+const ctl = (act, ico, label, id = '') =>
+  `<button type="button" class="icon" data-act="${act}" data-id="${e(id)}" aria-label="${e(label)}">${icon(ico)}</button>`
+let S,
+  selected,
+  prod,
+  quote,
+  orderDraft = {},
+  voucher = '',
+  request = '',
+  current = 0
+const collection = params.get('view') || 'All pairs'
+const search = (p) => [p.title, p.brand, p.code, p.colorway, p.category].join(' ').toLowerCase()
+const matches = (p, q) =>
+  q
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .every((w) => search(p).includes(w))
+const available = () => S.inventory.filter(stock)
+const recent = () => localList('turf.recent').map(P).filter(Boolean)
+const modes = ['All pairs', 'New arrivals', 'Best sellers', 'On sale', 'Recently viewed', 'Wishlist']
+function countdown() {
+  document.querySelectorAll('[data-until]').forEach((el) => {
+    const ms = Date.parse(el.dataset.until) - Date.now()
+    if (ms <= 0) {
+      el.textContent = 'Ended'
+      return
+    }
+    const m = Math.ceil(ms / 60000)
+    el.textContent = Math.floor(m / 1440) + 'd ' + (Math.floor(m / 60) % 24) + 'h ' + (m % 60) + 'm'
+  })
+}
+function header() {
+  const a = S.settings
+  return `<div class="notice">${S.local ? '<b>LOCAL PREVIEW</b>' : ''} ${e(a.announcement)}</div>
+ <header class="wrap">${logo}<nav id="shopnav"><a href="/#shop">Shop</a><a href="/?view=New+arrivals#shop">New arrivals</a><a href="/?view=Best+sellers#shop">Best sellers</a></nav>
+ <div class="actions">${ctl('search', 'search', 'Search sneakers')}<a class="icon" href="/?view=Wishlist#shop" aria-label="Wishlist">${icon('heart')}</a>
+ <a class="icon account" href="/account" aria-label="Account">${icon('userround')}</a>
+ <a class="icon" href="/bag" aria-label="Shopping bag">${icon('shoppingbag')}<sup id="count"></sup></a>${ctl('menu', 'menu', 'Menu')}</div></header>`
+}
+function footer() {
+  const a = S.settings
+  return `<footer class="wrap"><div>${logo}<p>${e(a.address)}</p>${[
+    ['instagram', 'Instagram'],
+    ['facebook', 'Facebook'],
+    ['messenger', 'Messenger'],
+  ]
+    .map(([k, t]) => (a[k] ? external(a[k], t) : ''))
+    .join('')}</div>
+ <div><strong>Shop</strong><a href="/#shop">All sneakers</a><a href="/request">Request a pair</a><a href="/account">My account</a><a href="/track">Track an order</a></div>
+ <div><strong>Customer care</strong>${Object.entries(pages)
+   .slice(0, 6)
+   .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
+   .join('')}</div>
+ <div><strong>Store information</strong>${Object.entries(pages)
+   .slice(6)
+   .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
+   .join('')}</div></footer>`
+}
+function hero() {
+  const deal =
+    S.offers.find((p) => p.image && p.kind !== 'Drop' && (!p.product || P(p.product))) ||
+    S.offers.find((p) => p.kind !== 'Drop' && !p.minimum && !p.brand && !p.product)
+  const featured = available().find((p) => p.code === 'FD0884 025')
+  const holiday = deal?.image === '/assets/christmas-2026.webp'
+  const art = deal?.image || (featured ? '/assets/vomero.webp' : '')
+  const title = deal
+    ? deal.kind === 'Percent'
+      ? deal.amount + '% off'
+      : deal.kind === 'Fixed'
+        ? php(deal.amount) + ' off'
+        : deal.kind === 'Shipping'
+          ? 'Free delivery'
+          : deal.title
+    : featured
+      ? 'Nike Vomero 5'
+      : 'Sneaker Turf PH'
+  const promoLink =
+    deal?.product && P(deal.product)
+      ? href(P(deal.product))
+      : deal?.brand
+        ? '/?brand=' + encodeURIComponent(deal.brand) + '#shop'
+        : '#shop'
+  const sub = deal
+    ? (deal.product ? P(deal.product)?.title || 'Selected pairs' : deal.brand || 'All pairs') +
+      (deal.minimum ? ' · Min. ' + php(deal.minimum) : '') +
+      (holiday ? ' · Until Dec 31' : ' · Ends ' + date(deal.ends))
+    : featured
+      ? 'Photon Dust  /  ' + php(cheapest(featured).net)
+      : 'Dasmariñas City, Cavite'
+  return `<section class="wrap hero" id="${holiday ? 'christmas' : 'feature'}">${art ? photo(art, '', 'fetchpriority="high" class="hero-art"') : ''}<div class="eyebrow">${holiday ? icon('gift') : '<i></i>'}${e(deal && deal.kind !== 'Banner' ? deal.title : 'Turf spotlight')}</div>
+ <h1 id="saleTitle" class="${title.length > 10 ? 'long' : ''}">${e(title)}</h1><p>${e(sub)}</p>
+ <a class="cta" id="shopSale" href="${deal ? promoLink : featured ? href(featured) : '#shop'}">${deal ? 'Shop now' : featured ? 'View pair' : 'Browse sneakers'}${icon('arrowupright')}</a>
+ ${deal ? '<div class="time">' + icon('clock') + ' <span data-until="' + deal.ends + '"></span></div>' : ''}</section>`
+}
+function card(p) {
+  const s = stock(p),
+    v = cheapest(p)
+  const tag = !s
+    ? 'Sold out'
+    : v.net < Math.round(v.price * 100)
+      ? 'On sale'
+      : s <= S.settings.threshold
+        ? s + ' left'
+        : p.featured
+          ? 'Featured'
+          : ''
+  return `<article class="pair"><a href="${href(p)}"><div class="photo">${photo(p.images[0], p.title)}${tag ? '<span class="flag">' + tag + '</span>' : ''}</div>
+ <small class="sku">${e(p.brand)} · ${e(p.code)}</small><h3>${e(p.title)}</h3>${price(v)}</a>
+ <div class="chips">${sizes(variants(p).map((v) => v.size))
+   .map((x) => `<a href="${href(p)}?size=${encodeURIComponent(x)}">US ${e(x)}</a>`)
+   .join('')}</div>
+ ${heart(p)}</article>`
+}
+function heart(p) {
+  return `<button class="save icon" aria-label="Save ${e(p.title)}" aria-pressed="${S.saved.includes(p.id)}" data-act="wish" data-id="${p.id}">${icon('heart')}</button>`
+}
+function home() {
+  const items = S.inventory
+  const all = (a, label) => [['', label], ...a]
+  const filter = (key, label, arr) => select(key, label, all(arr, label), params.get(key), '')
+  const drops = S.offers.filter((p) => p.kind === 'Drop')
+  const banners = S.offers.filter(
+    (p) =>
+      p.kind !== 'Drop' && (p.kind === 'Banner' || p.minimum || p.brand || p.product || p.kind === 'Shipping'),
+  )
+  return (
+    hero() +
+    `<section id="shop" class="wrap">
+ <div class="jump">${modes.map((m) => `<a class="${m === collection ? 'active' : ''}" href="/?view=${encodeURIComponent(m)}#shop">${m}</a>`).join('')}</div>
+ <form id="filters"><div id="brands">${['', ...uniq(items.map((p) => p.brand)).sort()].map((b) => btn('brand', e(b || 'All brands'), '', b)).join('')}</div>
+ <div class="filterrow">${filter(
+   'size',
+   'Find my size',
+   sizes(items.flatMap((p) => variants(p).map((v) => v.size))).map((x) => [x, 'US ' + x]),
+ )}
+ ${filter('budget', 'Budget', [
+   ['3000', 'Up to ₱3,000'],
+   ['4000', 'Up to ₱4,000'],
+   ['5000', 'Up to ₱5,000'],
+   ['6000', 'Up to ₱6,000'],
+   ['more', 'Over ₱6,000'],
+ ])}
+ ${filter('category', 'Category', uniq(items.map((x) => x.category)))}${filter('sort', 'Featured', [
+   ['new', 'Newest'],
+   ['sold', 'Popularity'],
+   ['low', 'Price ↑'],
+   ['high', 'Price ↓'],
+ ])}
+ ${ctl('refresh', 'refreshcw', 'Refresh stock')}</div></form>
+ <div class="headrow" id="resultbar"><span id="matched"></span><a class="link" href="/#shop">Clear filters</a></div><div id="grid"></div></section>
+ ${[...drops, ...banners].map((p) => `<section class="wrap drop">${p.image ? photo(p.image, '') : ''}<div><small>${p.kind === 'Drop' ? 'UPCOMING DROP' : 'STORE PROMO'}</small><h2>${e(p.title)}</h2>${p.kind === 'Percent' ? p.amount + '% off · ' : p.kind === 'Fixed' ? php(p.amount) + ' off · ' : p.kind === 'Shipping' ? 'Free shipping · ' : ''}${e(P(p.product)?.title || p.brand || '')} ${p.minimum ? 'Minimum ' + php(p.minimum) + ' · ' : ''}${date(p.kind === 'Drop' ? p.starts : p.ends)} <b data-until="${p.kind === 'Drop' ? p.starts : p.ends}"></b></div></section>`).join('')}`
+  )
+}
+function grid() {
+  const form = $('#filters')
+  if (!form) return
+  const { size, budget, sort, category } = vals(form),
+    brand = params.get('brand'),
+    q = params.get('q') || ''
+  document
+    .querySelectorAll('#brands button')
+    .forEach((el) => el.setAttribute('aria-pressed', el.dataset.id === (brand || '')))
+  const mode = sort || (collection === 'Best sellers' ? 'sold' : collection === 'New arrivals' ? 'new' : '')
+  let pool = (collection === 'Recently viewed' ? recent() : S.inventory).filter((p) => {
+    if (
+      (collection === 'Wishlist' && !S.saved.includes(p.id)) ||
+      (collection === 'Best sellers' && !p.sold) ||
+      (collection === 'On sale' && !p.variants.some((v) => v.net < Math.round(v.price * 100)))
+    )
+      return false
+    if (!matches(p, q) || (category && category !== p.category) || (brand && brand !== p.brand)) return false
+    return (
+      (!size && !budget) ||
+      variants(p).some(
+        (v) =>
+          (!size || size === v.size) && (!budget || (budget === 'more' ? v.net > 600000 : v.net <= budget * 100)),
+      )
+    )
+  })
+  pool.sort((a, b) =>
+    mode === 'sold'
+      ? b.sold - a.sold
+      : mode === 'new'
+        ? Date.parse(b.created) - Date.parse(a.created)
+        : mode
+          ? (cheapest(a).net - cheapest(b).net) * (mode === 'high' ? -1 : 1)
+          : collection === 'Recently viewed'
+            ? 0
+            : Number(!!stock(b)) - Number(!!stock(a)),
+  )
+  $('#matched').textContent = pool.length + ' styles' + (q ? ' matching “' + q + '”' : '')
+  $('#grid').innerHTML = list(
+    pool.map(card),
+    'No matches. Try another size or <a class="link" href="/request">request a pair</a>.',
+  )
+}
+function product(p) {
+  const currentSize = params.get('size')
+  prod = p
+  selected = variants(p).find((v) => v.size === currentSize)?.id || ''
+  remember('turf.recent', [p.id, ...localList('turf.recent').filter((v) => v !== p.id)].slice(0, 10))
+  const related = available()
+    .filter((x) => x.id !== p.id)
+    .sort((a, b) => Number(b.brand === p.brand) - Number(a.brand === p.brand))
+    .slice(0, 4)
+  return `<section class="wrap product"><a class="back" href="/#shop">${icon('arrowleft')} All sneakers</a>
+ <div class="pdp"><div><div class="gallery">${list(
+   p.images.map(
+     (src, i) =>
+       `<button data-act="zoom" data-id="${i}" aria-label="Zoom image ${i + 1}">${photo(src, p.title, i ? 'loading="lazy"' : 'fetchpriority="high"')}${icon('zoomin')}</button>`,
+   ),
+   'Photo unavailable',
+ )}</div>
+ <div class="thumbs">${p.images.length > 1 ? p.images.map((s, i) => btn('slide', photo(s, 'Photo ' + (i + 1)), '', i)).join('') : ''}</div></div>
+ <div class="detailcopy"><div class="headrow"><span class="eyebrow">${e(p.brand)} / ${e(p.code)}</span>${heart(p)}${ctl('share', 'share2', 'Share this pair')}</div>
+ <h1>${e(p.title)}</h1><p>${e(p.colorway)}</p><div id="retail">${price(V(selected) || cheapest(p))}</div>
+ <div class="headrow"><strong>Select US size</strong><a class="link" href="/info/size">Size guide</a></div>
+ <div class="choose">${[...p.variants]
+   .sort((a, b) => parseFloat(a.size) - parseFloat(b.size))
+   .map(
+     (v) =>
+       `<button data-act="size" data-id="${v.id}" aria-pressed="${v.id === selected}" ${!v.quantity ? 'disabled' : ''}>${e(v.size)}${p.variants.filter((x) => x.size === v.size).length > 1 ? '<small>' + php(v.net) + '</small>' : ''}<small>${v.quantity ? v.quantity + ' left' : 'Sold out'}</small></button>`,
+   )
+   .join('')}</div>
+ <small>W = women’s sizing</small>
+ <div class="buy">${stock(p) ? btn('add', 'Add to bag ' + icon('shoppingbag'), 'dark') + btn('buy', 'Buy now', 'cta') : '<strong>Sold out</strong>'}</div>
+ <div class="tools">${btn('inquire', icon('instagram') + ' Inquire on Instagram', 'link')}${btn('restock', icon('bell') + ' Restock alert', 'link')}</div>
+ <p class="prose">${e(p.description)}</p>
+ ${p.condition ? '<p>Condition · ' + e(p.condition) + '</p>' : ''}
+ <p class="quiet">${e(p.authenticity)} <a href="/info/authenticity">Authenticity policy ↗</a></p>
+ <p>${icon('truck')} <a href="/info/shipping">Delivery & pickup</a> · <a href="/info/returns">Returns</a></p></div></div>
+ <div class="reviews"><h2>Customer reviews</h2>${list(
+   p.reviews.map((r) => '<p>' + '★'.repeat(r.rating) + ' · ' + e(r.body) + '</p>'),
+   'No published reviews yet.',
+ )}${btn('review', 'Write a review', 'outline')}</div>
+ <h2>More pairs to explore</h2><div class="related">${related.map(card).join('')}</div></section>`
+}
+function totals(q) {
+  return `<div class="totals">${[
+    ['Subtotal', q.subtotal],
+    ['Promotion', -q.promo],
+    ['Voucher', -q.voucher],
+    ['Shipping', q.fee],
+    ['Total', q.total],
+  ]
+    .filter(([k]) => k !== 'Voucher' || q.voucher !== null)
+    .map(([k, v]) => '<div><span>' + k + '</span><b>' + php(v) + '</b></div>')
+    .join('')}</div>`
+}
+const addrFields = (
+  a = {},
+) => `<div class="fields">${f('name', 'Full name', a.name || S.me?.name)}${f('mobile', 'Mobile number', a.mobile, 'tel')}${f('email', 'Email', a.email || S.me?.email, 'email')}${f('street', 'House number and street', a.street)}${f('barangay', 'Barangay', a.barangay)}${f('city', 'City / municipality', a.city)}${f('province', 'Province / Metro Manila', a.province)}
+${select('region', 'Region', [['', 'Select region'], 'NCR', 'CAR', 'I', 'II', 'III', 'IV-A', 'MIMAROPA', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'BARMM', 'NIR'], a.region)}
+${f('postal', 'Postal code', a.postal, 'text', 'inputmode="numeric" pattern="[0-9]{4}" required')}</div>${f('instructions', 'Delivery instructions (optional)', a.instructions, 'textarea', '')}`
+function bag() {
+  if (S.me?.admin && path === '/checkout')
+    return paper(
+      'Owner session',
+      '<p>Use a separate customer session for checkout.</p>' + btn('logout', 'Sign out', 'outline'),
+    )
+  if (!S.items.length)
+    return '<section class="paper"><h1>Your bag is empty</h1><a class="cta" href="/#shop">Explore sneakers</a></section>'
+  const checking = path === '/checkout'
+  return `<section class="wrap page"><h1>${checking ? 'Checkout' : 'Your bag'}</h1><div class="checkout"><div>
+ ${S.items
+   .map(({ variant, qty }) => {
+     const v = V(variant),
+       p = P(v?.shop_product)
+     if (!p) return '<p>Unavailable pair ' + btn('remove', 'Remove', 'link', variant) + '</p>'
+     return `<div class="item">${photo(p.images[0], p.title)}<div><h3><a href="${href(p)}">${e(p.title)}</a></h3>${price(v)}${
+       checking
+         ? '<p>US ' + e(v.size) + ' · Qty ' + qty + '</p>'
+         : select(
+             'v',
+             'Size',
+             p.variants
+               .filter((x) => x.quantity || x.id === variant)
+               .map((x) => [x.id, 'US ' + x.size + ' · ' + php(x.net)]),
+             variant,
+             'data-from="' + variant + '"',
+           )
+     }${qty > v.quantity ? '<p>Insufficient stock</p>' : ''}</div>
+ ${checking ? '' : `<div>${btn('minus', '−', 'outline', variant)} ${qty} ${btn('plus', '+', 'outline', variant)}<br>${btn('remove', 'Remove', 'link', variant)}</div>`}</div>`
+   })
+   .join('')}
+ ${checking ? '<a class="link" href="/bag">Edit bag</a>' : '<a class="link" href="/#shop">Continue shopping</a>'}
+ <form id="delivery">${
+   checking
+     ? '<h2>Contact & delivery</h2>' +
+       (S.me
+         ? '<div id="savedAddresses"></div>'
+         : '<p>Guest checkout · <a class="link" href="/account">Sign in</a></p>') +
+       '<div id="addressFields">' +
+       addrFields() +
+       '</div>'
+     : '<h3>Estimate delivery</h3>' +
+       select('region', 'Area', [
+         ['', 'Select area'],
+         ['NCR', 'Metro Manila'],
+         ['Other', 'Provincial'],
+       ]) +
+       f('city', 'City (same-day options)', '', 'text', '')
+ }
+ <div id="methods"></div><div id="payments"></div></form></div>
+ <aside class="cardbox"><h2>Order summary</h2><form id="voucher">${f('code', 'Voucher code', voucher, 'text', '')}${submit('Apply code')}</form><div id="quote"></div><div id="proceed"></div></aside></div></section>`
+}
+let version = 0
+async function calculate() {
+  const ver = ++version,
+    fm = $('#delivery')
+  if (!fm) return
+  quote = null
+  $('#proceed').innerHTML = ''
+  $('#quote').textContent = 'Checking prices and stock…'
+  const b = vals(fm)
+  try {
+    const r = await run('quote', { ...b, voucher })
+    if (ver !== version) return
+    quote = r
+    const delivery = r.options.find((x) => x.id === b.shipping)
+    $('#methods').innerHTML = select(
+      'shipping',
+      'Delivery method',
+      [['', 'Select delivery'], ...r.options.map((x) => [x.id, x.name + ' · ' + php(r.free ? 0 : x.fee)])],
+      b.shipping,
+    )
+    $('#payments').innerHTML =
+      path === '/checkout' && delivery
+        ? select('payment', 'Payment method', [['', 'Select payment'], ...r.payments], b.payment)
+        : ''
+    $('#quote').innerHTML =
+      totals(r) + (delivery ? '' : '<small>Shipping is calculated when a delivery method is selected.</small>')
+    $('#proceed').innerHTML = !S.settings.open
+      ? 'Checkout is paused. Please contact us.'
+      : path === '/bag'
+        ? btn('checkout', 'Checkout', 'dark')
+        : btn('reviewOrder', 'Review order', 'dark')
+  } catch (err) {
+    if (ver === version) $('#quote').textContent = err.message
+  }
+}
+function reviewOrder() {
+  if (!$('#delivery').reportValidity() || !quote) return
+  orderDraft = { ...vals($('#delivery')), voucher, lines: quote.lines, total: quote.total }
+  const a = orderDraft
+  const key = JSON.stringify(a.lines) + a.shipping + a.payment + a.total
+  try {
+    const prev = JSON.parse(sessionStorage.getItem('pendingOrder') || '{}')
+    request = prev.key === key ? prev.id : crypto.randomUUID()
+    sessionStorage.setItem('pendingOrder', JSON.stringify({ id: request, key }))
+  } catch {
+    request ||= crypto.randomUUID()
+  }
+  panel(
+    'Review your order',
+    `<p>${[a.name, a.email, a.mobile, a.street, a.barangay, a.city, a.province, a.region, a.postal, a.instructions].map(e).filter(Boolean).join(' · ')}</p><p>${e(quote.options.find((x) => x.id === a.shipping).name)} / ${e(a.payment)}</p>
+ ${quote.lines.map((l) => '<p>' + e(P(V(l.id).shop_product).title) + ' · US ' + e(V(l.id).size) + ' × ' + l.qty + ' · ' + php(l.total) + '</p>').join('')}
+ ${totals(quote)}<p><a href="/info/terms" target="_blank">Terms</a> · <a href="/info/privacy" target="_blank">Privacy</a></p>
+ ${btn('place', 'Place order', 'cta')}`,
+  )
+}
+async function add(buy) {
+  if (!selected) return toast('Choose an available US size first.')
+  const updated = await run('change', { id: selected, qty: 1, add: true })
+  Object.assign(S, updated)
+  count()
+  if (buy) location.assign('/checkout')
+  else
+    panel(
+      'Added to bag',
+      '<p>' +
+        e(prod.title) +
+        ' · US ' +
+        e(V(selected).size) +
+        '</p><a class="cta" href="/bag">View bag</a>' +
+        btn('close', 'Continue shopping', 'link'),
+    )
+}
+function count() {
+  const n = S.items.reduce((a, x) => a + x.qty, 0)
+  $('#count').textContent = n || ''
+  $('#count').hidden = !n
+}
+async function change(id, delta, swap) {
+  const x = S.items.find((v) => v.variant === id)
+  await run('change', { id: swap || id, qty: delta === null ? 0 : x.qty + delta, from: swap ? id : null })
+  location.reload()
+}
+const actions = {
+  logout,
+  refresh: () => location.reload(),
+  close: () => $('#panel').close(),
+  menu: () =>
+    panel(
+      'Explore',
+      `<div class="flow"><a href="/account">My account</a>${modes.map((m) => '<a href="/?view=' + encodeURIComponent(m) + '#shop">' + m + '</a>').join('')}<a href="/request">Request a pair</a><a href="/info/order">How to order</a><a href="/track">Track order</a></div>`,
+    ),
+  search: () => {
+    panel(
+      'Find a pair',
+      '<form id="searchForm">' +
+        f('q', 'Model, colorway, brand or SKU', params.get('q'), 'search', 'autocomplete="off"') +
+        '<div id="suggest"></div>' +
+        submit('Search all') +
+        '</form>',
+    )
+    const input = $('#searchForm input')
+    input.oninput = () =>
+      ($('#suggest').innerHTML = list(
+        S.inventory
+          .filter((p) => matches(p, input.value))
+          .slice(0, 6)
+          .map(
+            (p) =>
+              `<a class="suggest" href="${href(p)}">${photo(p.images[0], '')}<span>${e(p.title)}<br><small>${e(p.code)}</small></span></a>`,
+          ),
+        'No match. <a href="/request">Request this pair</a>',
+      ))
+    input.oninput()
+    input.focus()
+  },
+  brand: (id) => {
+    params.set('brand', id)
+    grid()
+    history.replaceState(null, '', '/?' + params + '#shop')
+  },
+  wish: async (id) => {
+    Object.assign(S, await run('wish', { id, remove: S.saved.includes(id) }))
+    if (prod) $('.save').setAttribute('aria-pressed', S.saved.includes(prod.id))
+    document
+      .querySelectorAll('.save')
+      .forEach((b) => b.setAttribute('aria-pressed', S.saved.includes(b.dataset.id)))
+    grid()
+    toast(S.saved.includes(id) ? 'Added to wishlist' : 'Removed from wishlist')
+  },
+  size: (id) => {
+    selected = id
+    $('#retail').innerHTML = price(V(id))
+    document.querySelectorAll('.choose button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === id))
+  },
+  slide: (i) =>
+    $('.gallery').children[i].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' }),
+  zoom: (i) =>
+    panel(
+      prod.title,
+      '<div class="zoom">' + photo(prod.images[i], prod.title, 'fetchpriority="high"') + '</div>',
+      true,
+    ),
+  share: async () => {
+    if (navigator.share) await navigator.share({ url: location.href, title: prod.title })
+    else panel('Share this pair', f('share', 'Copy product link', location.href, 'url', 'readonly'))
+  },
+  inquire: () => {
+    const v = V(selected)
+    const msg =
+      'Hi Sneaker Turf! Is ' +
+      prod.title +
+      ' (' +
+      prod.code +
+      ')' +
+      (v ? ' in US ' + v.size + ' for ' + php(v.net) : '') +
+      ' available?'
+    panel(
+      'Inquire on Instagram',
+      f('message', 'Paste this message on Instagram', msg, 'textarea', 'readonly') +
+        btn('copy', 'Copy message', 'link') +
+        ' ' +
+        external(ig(), 'Open Instagram ↗'),
+    )
+  },
+  copy: async () => {
+    const x = $('#panel textarea')
+    x.select()
+    try {
+      await navigator.clipboard.writeText(x.value)
+      toast('Copied')
+    } catch {
+      toast('Select and copy the message.')
+    }
+  },
+  add: () => add(false),
+  buy: () => add(true),
+  minus: (id) => change(id, -1),
+  plus: (id) => change(id, 1),
+  remove: (id) => change(id, null),
+  checkout: () => {
+    try {
+      sessionStorage.setItem('voucher', voucher)
+    } catch {}
+    location.assign('/checkout')
+  },
+  reviewOrder,
+  place: async () => {
+    const r = await run('place', { ...orderDraft, request })
+    try {
+      sessionStorage.removeItem('voucher')
+      sessionStorage.removeItem('pendingOrder')
+    } catch {}
+    location.replace('/track#' + r.tracking)
+  },
+}
+const forms = {
+  searchForm: (b) => location.assign('/?q=' + encodeURIComponent(b.q) + '#shop'),
+  voucher: async (b) => {
+    voucher = b.code.trim()
+    await calculate()
+  },
+  delivery: () => (path === '/checkout' ? reviewOrder() : calculate()),
+  filters: grid,
+}
+const pages = {
+  about: 'About Sneaker Turf PH',
+  contact: 'Contact us',
+  faq: 'FAQs',
+  order: 'How to order',
+  payment: 'Payment methods',
+  shipping: 'Shipping & delivery',
+  returns: 'Returns & exchanges',
+  privacy: 'Privacy policy',
+  terms: 'Terms & conditions',
+  authenticity: 'Authenticity policy',
+  size: 'Size guide',
+}
+async function init(next) {
+  S = next || (await run('catalog'))
+  try {
+    voucher = sessionStorage.getItem('voucher') || ''
+    if (path === '/checkout') {
+      const previous = JSON.parse(sessionStorage.getItem('pendingOrder') || '{}')
+      if (previous.id) {
+        const receipt = await run('receipt', { request: previous.id })
+        if (receipt.tracking) {
+          sessionStorage.removeItem('voucher')
+          sessionStorage.removeItem('pendingOrder')
+          location.replace('/track#' + receipt.tracking)
+          return
+        }
+      }
+    }
+  } catch {}
+  let content = ''
+  if (path === '/') content = home()
+  else if (/^\/sneakers\/[a-z0-9-]+$/.test(path) && P(path.slice(-36))) content = product(P(path.slice(-36)))
+  else if (['/bag', '/checkout'].includes(path)) content = bag()
+  else content = await extraPage()
+  $('#app').innerHTML = header() + content + footer()
+  count()
+  grid()
+  countdown()
+  if ($('#filters'))
+    $('#filters').onchange = () => {
+      for (const [k, v] of Object.entries(vals($('#filters')))) params.set(k, v)
+      history.replaceState(null, '', '/?' + params + '#shop')
+      grid()
+    }
+  if (!next && location.hash === '#shop') $('#shop')?.scrollIntoView()
+  if ($('#savedAddresses')) {
+    const addresses = await api('account/addresses')
+    if (addresses.length) {
+      $('#savedAddresses').innerHTML = select(
+        'saved',
+        'Saved address',
+        [['', 'New address'], ...addresses.map((x) => [x.id, x.details.street + ' · ' + x.details.city])],
+        '',
+        '',
+      )
+      $('#savedAddresses select').onchange = (ev) => {
+        $('#addressFields').innerHTML = addrFields(addresses.find((x) => x.id === ev.target.value)?.details)
+        calculate()
+      }
+    }
+  }
+  if ($('#delivery')) {
+    $('#delivery').onchange = (ev) => {
+      if (['shipping', 'region', 'city'].includes(ev.target.name)) calculate()
+    }
+    document.querySelectorAll('[data-from]').forEach(
+      (el) =>
+        (el.onchange = () =>
+          change(el.dataset.from, 0, el.value).catch((err) => {
+            el.value = el.dataset.from
+            toast(err.message)
+          })),
+    )
+    await calculate()
+  }
+}
+async function extraPage() {
+  if (path === '/track') return tracking()
+  if (['/account', '/activate'].includes(path)) return accountPage()
+  if (path === '/request' || path.startsWith('/info/')) return information()
+  return paper('Pair not found', '<p>This page is unavailable.</p><a class="cta" href="/">Explore sneakers</a>')
+}
+bind(actions, forms)
+setInterval(countdown, 15000)
+init().catch(errorView)
+let syncing = false
+async function sync() {
+  if (!S || (!prod && path !== '/') || document.hidden || syncing || $('#panel').open) return
+  syncing = true
+  try {
+    const next = await run('catalog', { revision: S.revision })
+    if (!next.inventory || $('#panel').open) return
+    const chosen = selected
+    const y = window.scrollY
+    await init(next)
+    if (chosen && V(chosen)?.quantity && $('.choose')) actions.size(chosen)
+    window.scrollTo(0, y)
+  } catch {
+  } finally {
+    syncing = false
+  }
+}
+setInterval(sync, 30000)
+if (path === '/' || path.startsWith('/sneakers/')) onChange(sync)
+document.addEventListener('visibilitychange', sync)
+window.addEventListener('pageshow', (ev) => {
+  if (ev.persisted) location.reload()
+})
+const paper = (title, html) => '<section class="paper read"><h1>' + e(title) + '</h1>' + html + '</section>'
+const secret = () => location.hash.slice(1)
+async function tracking() {
+  if (!secret())
+    return paper(
+      'Track an order',
+      '<p>Paste the private link provided after checkout. Keep it confidential.</p><form id="track">' +
+        f('url', 'Tracking link', '', 'url') +
+        submit('View order') +
+        '</form>',
+    )
+  const o = await api('orders/track', { token: secret() })
+  const m = o.method
+  return paper(
+    o.ref,
+    `<h2>${o.state}</h2><p>Order received ${date(o.created)}. Save this private link to check your order.</p>
+ ${btn('trackCopy', 'Copy tracking link', 'outline')}
+ <p>${e(o.delivery)} · ${e(o.courier)} ${e(o.waybill)}</p>
+ <h3>${e(m.type)} · ${o.payment}</h3>${o.expires ? '<p>Stock held until ' + date(o.expires) + ' (Philippine time).</p>' : ''}
+ ${
+   o.payable
+     ? `<p class="prose">${e(m.instructions)}</p><strong>${e(m.account)}</strong>${m.qr ? photo(m.qr, 'Merchant QR') : ''}
+ <form id="proof">${f('reference', 'Transaction reference')}${fileField('Payment screenshot · JPEG, PNG or WebP up to 4 MB', 'photo', true)}${submit('Submit payment for review · ' + php(o.total))}</form>`
+     : ''
+ }
+ ${o.items.map((x) => '<div class="item">' + photo(x.image, x.title) + '<div>' + e(x.title) + '<br>US ' + e(x.size) + ' · ' + php(x.net) + '</div></div>').join('')}
+ ${totals({ ...o, promo: o.discount, voucher: null })}
+ <h3>Order history</h3><ol class="timeline">${o.events.map((t) => '<li>' + e(t.label) + '<small>' + date(t.at) + '</small></li>').join('')}</ol>
+ ${btn('refresh', 'Refresh status', 'outline')} <a class="link" href="/info/contact">Contact us</a>`,
+  )
+}
+actions.trackCopy = async () => {
+  try {
+    await navigator.clipboard.writeText(location.href)
+    toast('Copied')
+  } catch {
+    panel('Save your link', f('url', 'Copy link', location.href, 'url', 'readonly'))
+  }
+}
+forms.track = (b) => {
+  const u = new URL(b.url)
+  if (u.origin !== location.origin || u.pathname !== '/track' || !/^#[a-f0-9]{64}$/.test(u.hash))
+    throw Error('Check the tracking link.')
+  location.replace(u.href)
+}
+forms.proof = async (b) => {
+  const proof = await upload('proof', b.photo)
+  await api('orders/proof', { token: secret(), reference: b.reference, proof: proof.id })
+  location.reload()
+}
+if (path === '/track' || path === '/activate') window.onhashchange = () => location.reload()
+let profile
+async function accountPage() {
+  if (S.me?.admin)
+    return paper(
+      'Store owner',
+      '<a class="cta" href="/admin">Manage store</a> ' + btn('logout', 'Sign out', 'outline'),
+    )
+  const pw = f('password', 'Password', '', 'password', 'required minlength="12" maxlength="160"')
+  if (path === '/activate')
+    return paper(
+      'Set your password',
+      '<form id="activate">' +
+        pw +
+        '<small>Use at least 12 characters.</small>' +
+        submit('Save password') +
+        '</form>',
+    )
+  if (!S.me)
+    return paper(
+      'Your account',
+      '<form id="signIn">' +
+        f('email', 'Email', '', 'email') +
+        pw +
+        submit('Sign in') +
+        '</form><div class="tools">' +
+        btn('register', 'Create account', 'outline') +
+        btn('recover', 'Forgot password?', 'link') +
+        '</div><a href="/bag">Continue as a guest →</a>',
+    )
+  profile = await api('account/profile')
+  return paper(
+    S.me.name,
+    `<p>${e(S.me.email)}</p><div class="tools">${btn('profile', 'Edit name', 'outline')}${btn('logout', 'Sign out', 'link')}<a class="link" href="/?view=Wishlist#shop">Wishlist</a></div>
+ <h2>Saved addresses</h2>${list(
+   profile.addresses.map(
+     ({ id, details: a }) =>
+       '<p>' +
+       [a.name, a.street, a.barangay, a.city].map(e).join(', ') +
+       ' ' +
+       btn('address', 'Edit', 'link', id) +
+       btn('deleteAddress', 'Remove', 'link', id) +
+       '</p>',
+   ),
+   'No saved addresses yet.',
+ )}${btn('address', 'Add address', 'outline')}
+ <h2>Order history</h2>${list(
+   profile.orders.map(
+     (x) =>
+       '<p><b>' +
+       e(x.ref) +
+       ' · ' +
+       php(x.total) +
+       '</b><br>' +
+       date(x.created) +
+       ' · ' +
+       x.state +
+       ' · ' +
+       x.payment +
+       '<br><a class="link" href="/track#' +
+       x.tracking +
+       '">Track order</a>' +
+       btn('reorder', 'Add again', 'link', x.ref) +
+       '</p>',
+   ),
+   'Orders placed while signed in will appear here.',
+ )}`,
+  )
+}
+const mailForm = (signup) =>
+  panel(
+    signup ? 'Create your account' : 'Reset password',
+    '<form id="' +
+      (signup ? 'signup' : 'recover') +
+      '">' +
+      (signup ? f('name', 'Full name') : '') +
+      f('email', 'Email', '', 'email') +
+      submit('Email me a private link') +
+      '</form>',
+  )
+const updateAccount = async (k, b) => {
+  await api('account/' + k, b)
+  location.reload()
+}
+const mailLink = async (k, b) =>
+  panel('Email verification', '<p>' + e((await api('auth/' + k, b)).message) + '</p>')
+Object.assign(actions, {
+  register: () => mailForm(true),
+  recover: () => mailForm(false),
+  profile: () =>
+    panel('Profile', '<form id="profile">' + f('name', 'Full name', S.me.name) + submit('Save') + '</form>'),
+  address: (id) =>
+    panel(
+      'Delivery address',
+      '<form id="address"><input type="hidden" name="id" value="' +
+        e(id) +
+        '">' +
+        addrFields(profile.addresses.find((x) => x.id === id)?.details) +
+        submit('Save address') +
+        '</form>',
+      true,
+    ),
+  deleteAddress: (id) => updateAccount('remove', { id }),
+  reorder: async (ref) => {
+    await api('account/reorder', { ref })
+    location.assign('/bag')
+  },
+})
+Object.assign(forms, {
+  signIn: async (b) => {
+    await api('auth/login', b)
+    location.reload()
+  },
+  signup: (b) => mailLink('signup', b),
+  recover: (b) => mailLink('recover', b),
+  activate: async (b) => {
+    await api('auth/activate', { ...b, token: secret() })
+    location.replace('/account')
+  },
+  address: (b) => updateAccount('save', b),
+  profile: (b) => updateAccount('name', b),
+})
+function information() {
+  if (path === '/request')
+    return paper(
+      'Request a pair',
+      '<p>Tell us what you’re looking for. This request does not place an order or reserve stock.</p><form id="request">' +
+        f('name', 'Sneaker or SKU') +
+        f('colorway', 'Preferred colorway') +
+        f('size', 'US size (include W if applicable)') +
+        f('budget', 'Budget ₱', '', 'number', 'min="0" step=".01" required') +
+        f('contact', 'Email, mobile or Instagram') +
+        fileField('Optional reference image') +
+        submit('Send request') +
+        '</form>',
+    )
+  const key = path.slice(6)
+  if (!Object.hasOwn(pages, key)) return paper('Page not found', '<a href="/">Back to shop</a>')
+  const a = S.settings
+  const defaults = {
+    about:
+      'Sneaker Turf PH is a sneaker retailer based in Dasmariñas City, Cavite. Browse the available styles and sizes, or send a request for a pair you can’t find.',
+    contact: [
+      a.address,
+      a.contact,
+      'For order support, include your order reference. Keep tracking links and payment screenshots private.',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+    faq: 'Is a pair reserved when I add it to my bag?\nStock is checked again when you place your order. Only a confirmed reservation holds a pair.\n\nHow can I check my order?\nSave your private tracking link after checkout. If you checked out while signed in, open your account to see your orders.',
+    order:
+      '1. Pick a pair and select your US size.\n2. Check your bag, enter a voucher if applicable and continue to checkout.\n3. Add your delivery details. Choose an available shipping and payment method.\n4. Check the total and place your order.\n5. Save your private link. Follow the payment instructions and check the order status there.',
+    payment:
+      'Choose from the available methods at checkout. For transfers, follow the instructions on your order page and submit the reference and a clear screenshot before your hold expires. Our team verifies the funds before confirming payment.',
+    shipping:
+      'Enter your region and city at checkout for eligible options and final fees. Use your tracking page for pickup updates or courier details.',
+    returns:
+      'DRAFT · Pending owner confirmation\nContact the shop with the order reference and details of the issue before returning a pair. Eligibility, time limits, shipping costs and refund steps still need confirmation.',
+    privacy:
+      'DRAFT · Pending owner confirmation\nThe store uses a session cookie for your bag, wishlist and login. We collect contact, delivery and order details for fulfillment and support. Payment images are restricted to store administrators. Your browser remembers recently viewed products. The owner must confirm retention periods, service providers and privacy request procedures.',
+    terms:
+      'DRAFT · Pending owner confirmation\nReview your size, delivery details and total before ordering. Unconfirmed reservations can expire. A payment upload is subject to verification. The owner must confirm order, cancellation and dispute terms.',
+    authenticity:
+      'DRAFT · Pending owner confirmation\nRead the listed condition and product details for each pair. Ask the team for photos or sourcing details before ordering. Verification and dispute procedures are awaiting approval.',
+    size: 'Select the US size shown on the shoe box or tongue label. A W suffix indicates women’s sizing. Compare with a pair of the same model you already own. Fit can vary between brands and models. If unsure, message us with the SKU and your usual size before ordering.',
+  }
+  const extra =
+    key === 'payment'
+      ? a.payments.map(e).join(' · ')
+      : key === 'shipping'
+        ? a.shipping
+            .map((x) => e(x.name) + ' · ' + php(x.fee) + (x.minimum ? ' from ' + php(x.minimum) : ''))
+            .join('<br>')
+        : key === 'contact'
+          ? ['instagram', 'facebook', 'messenger'].map((k) => (a[k] ? external(a[k], k + ' ↗') : '')).join(' ')
+          : ''
+  return paper(
+    pages[key],
+    '<p class="prose">' +
+      e(a.pages[key] || defaults[key]) +
+      '</p><p>' +
+      extra +
+      '</p><a class="link" href="/#shop">Browse sneakers</a>',
+  )
+}
+Object.assign(actions, {
+  restock: () => {
+    const sold = sizes(
+      prod.variants
+        .filter((v) => !v.quantity && !variants(prod).some((x) => x.size === v.size))
+        .map((x) => x.size),
+    )
+    panel(
+      'Restock alerts',
+      sold.length
+        ? '<form id="restock">' +
+            select('size', 'US size', sold) +
+            f('email', 'Email', S.me?.email, 'email') +
+            submit('Notify me') +
+            '</form>'
+        : '<p>All listed sizes are available.</p><a class="link" href="/request">Request a different size</a>',
+    )
+  },
+  review: () =>
+    panel(
+      'Review this pair',
+      S.me
+        ? '<form id="review">' +
+            select(
+              'rating',
+              'Your rating',
+              [5, 4, 3, 2, 1].map((x) => [x, '★'.repeat(x)]),
+            ) +
+            f('body', 'Your experience', '', 'textarea') +
+            submit('Submit review') +
+            '</form>'
+        : '<a class="link" href="/account">Sign in with your purchasing account</a>',
+    ),
+})
+const send = async (k, b) => {
+  const r = await api('content/' + k, b)
+  panel('Sneaker Turf PH', '<p>' + e(r.message) + '</p><a class="link" href="/#shop">Explore sneakers</a>')
+}
+Object.assign(forms, {
+  request: async (b) =>
+    send('request', { ...b, photo: b.photo?.size ? (await upload('request', b.photo)).id : null }),
+  restock: (b) => send('restock', { ...b, id: prod.id }),
+  review: (b) => send('review', { ...b, id: prod.id }),
+})

@@ -1,5 +1,8 @@
 # Sneaker Turf PH
 
+## E-commerce service
+See [deployment and recovery](shop/RELEASE.md), [owner guide](shop/OWNER.md) and [implementation checklist](shop/PLAN.md). Start a separate isolated preview with `npm run shop:local`. The production shop service uses Node and PostgreSQL. Keep the Hub on its existing QR host.
+
 ## Business dashboard
 https://sneakerturf-deploy.vercel.app
 
@@ -8,7 +11,7 @@ Keep Vercel at repository root with the Vite preset. Use Node 24, npm ci, npm ru
 For a new isolated Supabase project review supabase/schema.sql first, including RLS and the owner bootstrap after Auth signup. Review upgrade_staff_permissions.sql for older installations, then add_inventory_images.sql, add_inventory_locations.sql and setup_sneaker_photo_storage.sql against the existing schema. The location migration assigns Warehouse by default. Never replay migrations blindly. No inventory import is included.
 
 ## Public catalog
-https://sneakerturf-ph.vargaskarlandrew156-ed1.workers.dev/
+Legacy Cloudflare Worker · sneakerturf-ph. Keep it available pending the branded shop cutover.
 
 The catalog/ files are static. Cloudflare reported zero script handlers and bindings. The root wrangler.jsonc is a new equivalent static assets configuration. Use repository root for Cloudflare builds. Run node --env-file=.env.local prepare-catalog.mjs locally or node prepare-catalog.mjs with the same two build variables in CI. This stages only the catalog files and bundled assets and generated public config.js in catalog-public/. Preview with npx wrangler dev and use npx wrangler deploy only for a separately authorized release. For manual asset uploads select catalog-public/ alone.
 

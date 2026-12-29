@@ -3,7 +3,7 @@ import './boxes.css';
 
 const $ = id => document.getElementById(id);
 const code = b => 'ST-' + String(b.box_number).padStart(6, '0');
-const boxFields = 'id,box_number,inventory_id,sale_id,retired_at,inventory(id,model,sku,size,location,price,quantity,image_url)';
+const boxFields = '*,inventory(id,model,sku,size,location,price,quantity,image_url)';
 const publicBase = import.meta.env.VITE_BOX_BASE_URL || 'https://sneakerturf-deploy.vercel.app/';
 const base = import.meta.env.DEV ? location.origin : publicBase;
 const urlFor = b => new URL('?box=' + encodeURIComponent(b.id), base).href;
@@ -209,7 +209,7 @@ export function boxTools({db, esc, peso, sneakerPhoto, alertMsg, showModal, clos
       return;
     }
     const item = box.inventory;
-    const status = box.sale_id ? 'Sold' : box.retired_at ? 'Removed from stock' : 'Available';
+    const status = box.sale_id ? 'Sold' : box.shop_held ? 'Reserved online' : box.retired_at ? 'Removed from stock' : 'Available';
     const active = status === 'Available';
     showModal('Box ' + code(box), `
       <div class="box-detail">
