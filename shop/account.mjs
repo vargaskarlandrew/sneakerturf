@@ -84,7 +84,7 @@ export async function notify(pool, config) {
     const target = config.origin + job.link
     const html = `<div style="max-width:560px;font:16px/1.55 Arial;color:#123b29"><h2>SNEAKER TURF PH</h2><h1>${safe(job.subject)}</h1><p>${safe(job.body)}</p><a style="display:inline-block;background:#123b29;color:white;padding:12px 20px" href="${safe(target)}">View details →</a><p>Keep this link private.</p></div>`
     try {
-      const r = await fetch('https://api.resend.com/emails', {
+      const r = await (config.sendMail || fetch)('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           Authorization: 'Bearer ' + config.mail.key,

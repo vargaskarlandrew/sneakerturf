@@ -8,7 +8,6 @@ import {
   box,
   select,
   field as f,
-  vals,
   logo,
   icon,
   peso,
@@ -33,6 +32,7 @@ let preview = false,
 const owner = (path) => api('admin/' + path)
 const tabs = [
   'Overview',
+  'Reservations',
   'Products',
   'Inventory',
   'Sales',
@@ -141,7 +141,7 @@ function overview() {
     o = s.orders
   return (
     metrics([
-      ['Sales revenue', peso(s.totals.revenue)],
+      ['Merchandise revenue', peso(s.totals.revenue)],
       ['Estimated gross profit', peso(s.totals.profit)],
       ['Pairs sold', s.totals.sold],
       ['Web orders', o.length],
@@ -156,7 +156,7 @@ function overview() {
       ['Sold out sizes', v.filter((x) => !x.quantity).length],
       ['Unsent emails', s.unsent],
     ]) +
-    '<p class="quiet">All sales channels • excluding shipping, voids and returns. Profit is before expenses.</p>' +
+    '<p class="quiet">All sales channels • excluding shipping, COD fees, voids and returns. Profit is before expenses.</p>' +
     tally() +
     '<h3>Best sellers</h3>' +
     table(
@@ -202,7 +202,7 @@ function draw() {
       break
     case 'Inventory':
       html = table(
-        ['Product', 'SKU', 'US', 'Location', 'Available', 'Retail', 'Cost', ''],
+        ['Product', 'SKU', 'US', 'Location', 'Physical', 'Reserved', 'Sold', 'Available', 'Retail', 'Cost', ''],
         rows()
           .filter((v) =>
             match(
@@ -219,12 +219,18 @@ function draw() {
             e(v.p.code),
             e(v.size),
             e(v.location),
+            v.physical,
+            v.reserved,
+            v.sold,
             v.quantity + (v.quantity <= s.settings.threshold ? (v.quantity ? ' · Low' : ' · Sold out') : ''),
             peso(v.price),
             peso(v.cost),
             btn('edit', 'Adjust', 'link', v.p.id),
           ]),
       )
+      break
+    case 'Reservations':
+      html = reservations()
       break
     case 'Orders':
       html = orderList(filtered())
@@ -320,6 +326,7 @@ function draw() {
       break
   }
   $('#data').innerHTML = html
+  reminders()
 }
 function render() {
   if (!tabs.includes(tab)) tab = tabs[0]
@@ -330,6 +337,7 @@ function render() {
       btn('taxonomy', 'Brands & categories', 'outline') +
       btn('import', 'Import CSV', 'outline') +
       btn('export', 'Export CSV', 'outline'),
+    Reservations: select('queue', 'Payment verification', queues, queueView, ''),
     Orders:
       btn('orderCSV', 'Export orders', 'dark') +
       select(
@@ -339,12 +347,18 @@ function render() {
         statusFilter,
         '',
       ),
+    Settings: btn('security', 'Change owner password', 'outline'),
     Sales: btn('manual', '+ Record sale', 'dark'),
   }
   $('#app').innerHTML =
     `<aside>${logo}<small>${preview ? 'LOCAL PREVIEW · TEST STOCK' : 'STORE MANAGEMENT'}</small><div>${tabs.map((t) => `<a class="${t === tab ? 'selected' : ''}" href="#${t}">${t}</a>`).join('')}</div>${btn('logout', 'Sign out', 'link')}</aside>
  <section class="desk"><div class="headrow"><h1>${tab}</h1>${preview ? '<small>Test data only</small>' : ''}${btn('refresh', icon('refreshcw') + ' Refresh', 'outline')}</div>
- <div class="tools">${tools[tab] || ''}${['Products', 'Inventory', 'Customers', 'Orders'].includes(tab) ? '<input id="find" placeholder="Search ' + tab.toLowerCase() + '" aria-label="Search" value="' + e(term) + '">' : ''}</div><div id="data"></div></section>`
+ <div class="tools">${tools[tab] || ''}${['Products', 'Inventory', 'Customers', 'Orders', 'Reservations'].includes(tab) ? '<input id="find" placeholder="Search ' + tab.toLowerCase() + '" aria-label="Search" value="' + e(term) + '">' : ''}</div><div id="reviewAlerts" role="status"></div><div id="data"></div></section>`
+  if ($('[name=queue]'))
+    $('[name=queue]').onchange = (ev) => {
+      queueView = ev.target.value
+      draw()
+    }
   if ($('[name=status]'))
     $('[name=status]').onchange = (ev) => {
       statusFilter = ev.target.value
@@ -358,11 +372,12 @@ function render() {
   draw()
 }
 async function refresh() {
-  s = await owner('summary')
+  s = await summary()
   render()
 }
 async function save(path, b) {
   const r = await api(path, b)
+  if (path.startsWith('orders/')) statusFilter = ''
   $('#panel').close()
   await refresh()
   toast(r.message || 'Saved')
@@ -452,9 +467,10 @@ const actions = {
 const forms = {
   login: async (b) => {
     await api('auth/owner', b)
-    await refresh()
+    location.replace('/admin' + location.hash)
   },
   edit: async (b, form) => {
+    if (b.archived && !edited.archived && !confirm('Archive this listing and remove it from the store?')) return
     const variants = [...form.querySelectorAll('.variant')].map((el) => {
       const v = edited.variants?.find((v) => v.id === el.dataset.variant)
       return {
@@ -465,6 +481,11 @@ const forms = {
         updated_at: v?.updated_at,
       }
     })
+    if (
+      variants.some((x) => x.id && Number(x.quantity) < x.original) &&
+      !confirm('Reduce available stock and retire the affected labels?')
+    )
+      return
     const add = []
     for (const file of form.elements.photos.files) add.push((await upload('product', file)).url)
     await save('admin/product', {
@@ -477,8 +498,10 @@ const forms = {
     })
   },
   taxonomy: (b) => save('admin/taxonomy', b),
-  import: async (b) => save('admin/import', { csv: await b.csv.text() }),
+  import: async (b) =>
+    confirm('Add all new inventory rows from this CSV?') && save('admin/import', { csv: await b.csv.text() }),
   manual: (b) =>
+    confirm('Record this sale and deduct the selected boxes?') &&
     save('admin/sale', {
       ...b,
       boxes: Object.keys(b)
@@ -491,29 +514,132 @@ async function boot() {
   const me = await api('store/session')
   preview = !!me.local
   if (!me.admin) {
-    $('#app').innerHTML =
-      `<section class="paper">${logo}<h1>Store admin</h1><form id="login">${f('email', 'Owner email', '', 'email')}${f('password', 'Password', '', 'password')}${submit('Sign in')}</form><p>Active owner accounts only.</p></section>`
+    if (location.pathname !== '/admin/login') {
+      location.replace('/admin/login')
+      return
+    }
+    $('#app').innerHTML = `<section class="paper ownerLogin">${logo}
+    <p class="eyebrow">${preview ? 'Local preview · Test data only' : 'Owner access'}</p>
+    <h1>Store admin</h1>
+    ${location.search.includes('expired') ? '<p>Your session ended. Sign in again.</p>' : ''}
+    ${location.search.includes('updated') ? '<p>Password updated. Please sign in again.</p>' : ''}
+    ${preview ? '<p>Use the preview login from <strong>owner.txt</strong>. Your live account stays separate.</p>' : ''}
+    <form id="login">${ownerEmail()}${passwordField('password', 'Password')}${otpField()}${submit('Sign in')}</form>
+    <div class="tools">${btn('forgot', 'Forgot password?', 'link')}<a class="link" href="/">Back to shop</a></div></section>`
+    return
+  }
+  if (location.pathname === '/admin/login') {
+    location.replace('/admin' + location.hash)
     return
   }
   await refresh()
 }
+function ownerEmail() {
+  return f('email', 'Owner email', '', 'email', 'required autocomplete="username"')
+}
+function otpField() {
+  return preview
+    ? ''
+    : f(
+        'otp',
+        'Authenticator code, if enrolled',
+        '',
+        'text',
+        'inputmode="numeric" autocomplete="one-time-code" maxlength="6"',
+      )
+}
+function passwordField(k, label) {
+  return f(
+    k,
+    label,
+    '',
+    'password',
+    k === 'next'
+      ? 'required minlength="12" maxlength="160" autocomplete="new-password"'
+      : 'required autocomplete="current-password"',
+  )
+}
+actions.forgot = () => {
+  if (preview)
+    return panel(
+      'Recover preview access',
+      '<p>Use the local owner file in your home folder, under .sneaker-turf-preview. If you changed the password, follow local recovery in the admin guide. No email is sent from this preview.</p>',
+    )
+  panel(
+    'Recover owner access',
+    '<form id="ownerRecover">' +
+      ownerEmail() +
+      submit('Email recovery code') +
+      '</form>' +
+      btn('resetOwner', 'I already have a code', 'link'),
+  )
+}
+actions.resetOwner = (email = '') =>
+  panel(
+    'Reset owner password',
+    '<form id="ownerReset">' +
+      f('email', 'Owner email', email, 'email') +
+      f('code', 'Email recovery code') +
+      otpField() +
+      passwordField('next', 'New password · 12 or more characters') +
+      submit('Reset password') +
+      '</form>',
+  )
+actions.security = () =>
+  panel(
+    'Change owner password',
+    '<form id="ownerChange">' +
+      (preview ? '' : ownerEmail()) +
+      passwordField('password', 'Current password') +
+      otpField() +
+      passwordField('next', 'New password · 12 or more characters') +
+      '<small>This ends all store admin sessions for this account.</small>' +
+      submit('Change password') +
+      '</form>',
+  )
+forms.ownerRecover = async (b) => {
+  const r = await api('auth/ownerRecover', b)
+  actions.resetOwner(b.email)
+  toast(r.message)
+}
+for (const key of ['ownerReset', 'ownerChange'])
+  forms[key] = async (b) => {
+    await api('auth/' + key, b)
+    location.replace('/admin/login?updated=1')
+  }
 window.onhashchange = () => {
-  tab = decodeURIComponent(location.hash.slice(1))
+  tab = location.hash.slice(1)
   term = ''
   if (s) render()
 }
 const update = async () => {
-  if (s && !document.hidden && !$('#panel').open && ['Inventory', 'Overview', 'Orders'].includes(tab))
+  if (s && !document.hidden)
     try {
-      s = await owner('summary')
-      draw()
+      if (!(await api('store/session')).admin) {
+        location.replace('/admin/login?expired=1')
+        return
+      }
     } catch {
-      location.reload()
+      return
+    }
+  if (s && !document.hidden && !$('#panel').open)
+    try {
+      s = await summary()
+      if (['Inventory', 'Overview', 'Orders', 'Reservations'].includes(tab)) draw()
+      else reminders()
+    } catch {
+      toast('Refresh failed. Check the connection.')
     }
 }
 setInterval(update, 30000)
 onChange(update)
 boot().catch(errorView)
+window.addEventListener('pageshow', (ev) => {
+  if (ev.persisted) location.reload()
+})
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && s) update()
+})
 let statusFilter = '',
   opened
 const filtered = () =>
@@ -561,7 +687,7 @@ function documentBody(o, packing = false) {
    ['Product', 'SKU', 'US', ...(packing ? ['Box', 'Location'] : ['Price'])],
    o.items.map((i) => [e(i.title), e(i.sku), e(i.size), ...(packing ? [ref(i), e(i.location)] : [php(i.net)])]),
  )}
- ${packing ? '' : '<p>' + e(o.method.type) + ' · ' + o.payment + '<br>Subtotal ' + php(o.subtotal) + ' · Savings ' + php(o.discount) + ' · Delivery ' + php(o.fee) + '</p><strong>Total ' + php(o.total) + '</strong>'}`
+ ${packing ? '' : '<p>' + e(o.method.type) + ' · ' + o.payment + '<br>Subtotal ' + php(o.subtotal) + ' · Savings ' + php(o.discount) + ' · Delivery ' + php(o.fee) + ' · COD fee ' + php(o.service) + '</p><strong>Total ' + php(o.total) + '</strong>'}`
 }
 async function order(id) {
   const o = (opened = await api('orders/order', { id }))
@@ -571,6 +697,7 @@ async function order(id) {
       `<div class="tools">${btn('print', 'Print receipt', 'outline')}${btn('print', 'Packing slip', 'outline', 'pack')}</div>
  <h3>Reserved / assigned boxes</h3>${o.items.map((x) => ref(x) + ' · ' + e(x.location) + ' · US ' + e(x.size)).join('<br>')}
  ${o.expires ? '<p>Reservation until ' + date(o.expires) + '</p>' : ''}
+ ${o.assistance ? '<p>Late payment assistance · ' + e(o.assistance) + ' ' + e(o.resolution) + '</p>' : ''}
  <h3>Payments</h3>${list(
    o.payments.map(
      (x) =>
@@ -580,6 +707,9 @@ async function order(id) {
        e(x.reference) +
        ' · ' +
        e(x.status) +
+       (x.reviewed_at
+         ? ' · ' + date(x.reviewed_at) + ' ' + (x.amount != null ? php(x.amount) : '') + ' ' + e(x.reason)
+         : '') +
        (x.proof
          ? ' <a class="link" href="/media/' +
            x.proof +
@@ -627,6 +757,8 @@ Object.assign(actions, {
     const o = opened,
       ship = k === 'courier' || o.choices[k] === 'Shipped'
     const warn = {
+      reject: 'This permanently cancels the order and releases stock. Confirm no valid transfer exists.',
+      correct: 'The pair stays reserved until a final decision. Your reason is shown to the customer.',
       approve: 'Check the actual funds received in the merchant account or in cash first.',
       return: 'Only restock after receiving and checking every pair.',
       refund: 'Confirm the actual refund outside the store first.',
@@ -637,6 +769,10 @@ Object.assign(actions, {
       `<form id="transition"><p>${o.ref} · ${php(o.total)} · ${e(o.method.type)}<br>${warn[k] || ''}</p>
  <input type="hidden" name="action" value="${k}">
  ${ship ? f('courier', 'Courier', o.courier, 'text', 'required list="couriers"') + '<datalist id="couriers">' + ['J&T Express', 'LBC', 'Flash Express', 'Lalamove', 'GrabExpress'].map((x) => '<option>' + e(x) + '</option>').join('') + '</datalist>' + f('waybill', 'Tracking number', o.waybill) : ''}
+ ${k === 'approve' ? price('amount', 'Amount actually received ₱', '') : ''}
+ ${['correct', 'reject', 'resolve'].includes(k) ? f('reason', k === 'resolve' ? 'Internal outcome' : 'Reason shown to the customer', '', 'textarea', 'required maxlength="500"') : ''}
+ ${k === 'return' ? box('inspected', 'All pairs have been received, inspected and cleared for resale') : ''}
+ ${['reject', 'cancel', 'return', 'refund'].includes(k) ? box('confirmed', 'I confirm this action') : ''}
  ${k === 'refund' ? f('reference', 'External refund reference') : ''}${submit('Confirm · ' + o.choices[k])}</form>`,
     )
   },
@@ -644,7 +780,15 @@ Object.assign(actions, {
 Object.assign(forms, {
   note: (b) => save('admin/note', b),
   transition: (b) =>
-    save('orders/' + b.action, { ...b, id: opened.id, payment: opened.payment, state: opened.state }),
+    save('orders/' + b.action, {
+      ...b,
+      confirmed: !!b.confirmed,
+      inspected: !!b.inspected,
+      revision: opened.revision,
+      id: opened.id,
+      payment: opened.payment,
+      state: opened.state,
+    }),
 })
 const methods = ['GCash', 'Maya', 'Bank transfer', 'COD', 'Pickup']
 const docs = {
@@ -694,8 +838,8 @@ Object.assign(actions, {
       box('open', 'Accept new orders', a.open) +
         text('announcement', 'Announcement', a.announcement) +
         '<div class="fields">' +
-        num('minutes', 'Payment hold (minutes)', a.minutes) +
-        num('reviewMinutes', 'Review / COD hold (minutes)', a.reviewMinutes) +
+        '<p>Prepaid reservations last 30 minutes. Submitted proofs are held until a decision.</p>' +
+        num('reviewMinutes', 'Initial COD / pickup hold (minutes)', a.reviewMinutes) +
         num('threshold', 'Low stock threshold', a.threshold) +
         '</div>' +
         f('alerts', 'Private alert email', a.alerts, 'email', '') +
@@ -712,9 +856,10 @@ Object.assign(actions, {
       hidden('type', type) +
         box('active', 'Enabled', a.active) +
         text('account', 'Merchant account details', a.account) +
+        (type === 'COD' ? price('fee', 'COD service fee ₱', (a.fee || 0) / 100) : '') +
         long('instructions', 'Payment instructions', a.instructions) +
         (a.qr ? '<img width="160" src="' + e(a.qr) + '">' + box('clear', 'Remove existing QR') : '') +
-        fileField('Merchant payment QR (public)'),
+        fileField('Merchant QR shown to paying customers'),
     )
   },
   shipping: (id) => {
@@ -729,6 +874,7 @@ Object.assign(actions, {
         text('region', 'Region code, optional (NCR, IV-A, etc.)', x.region) +
         text('cities', 'Eligible cities, comma separated', x.cities) +
         price('minimum', 'Minimum after discounts ₱', (x.minimum || 0) / 100) +
+        text('instructions', 'Delivery or pickup instructions', x.instructions) +
         price('fee', 'Fee ₱', (x.fee || 0) / 100),
     )
   },
@@ -788,6 +934,7 @@ Object.assign(forms, {
   page: (b) => save('content/page', b),
   shipping: (b) => save('content/shipping', b),
   method: async (b) =>
+    confirm('Save these merchant details for future orders? Verify the recipient and any QR first.') &&
     save('content/method', {
       ...b,
       qr: await artwork(b, 'payment', s.settings.payments.find((x) => x.type === b.type)?.qr),
@@ -795,3 +942,90 @@ Object.assign(forms, {
   offer: async (b) =>
     save('content/offer', { ...b, image: await artwork(b, 'banner', s.offers.find((x) => x.id === b.id)?.image) }),
 })
+let queueView = 'Active Reservations',
+  offset = 0
+const queues = [
+  'Active Reservations',
+  'Awaiting Payment',
+  'Awaiting Verification',
+  'Resubmission Requested',
+  'Verified Payments',
+  'Rejected Payments',
+  'Expired Reservations',
+  'Payment Assistance',
+]
+async function summary() {
+  const current = await owner('summary')
+  offset = Date.parse(current.serverTime) - performance.now()
+  return current
+}
+const now = () => offset + performance.now()
+const elapsed = (t) => Math.max(0, Math.floor((now() - Date.parse(t)) / 1000))
+const age = (t) => Math.floor(elapsed(t) / 3600) + 'h ' + (Math.floor(elapsed(t) / 60) % 60) + 'm'
+const threshold = (t) => [24, 12, 6, 1].find((h) => elapsed(t) >= h * 3600)
+function reservations() {
+  const rows = s.orders.filter(
+    (o) =>
+      match(o.ref, o.address.name, o.address.email, o.reference, ...o.items.map((x) => x.title)) &&
+      {
+        'Active Reservations': o.stock === 'held',
+        'Awaiting Payment': o.state === 'Awaiting Payment',
+        'Awaiting Verification': o.payment === 'Under Review',
+        'Resubmission Requested': o.payment === 'Resubmission Requested',
+        'Verified Payments': o.payment === 'Paid',
+        'Rejected Payments': o.payment === 'Rejected',
+        'Expired Reservations': o.state === 'Expired',
+        'Payment Assistance': o.assistance_at && !o.resolved_at,
+      }[queueView],
+  )
+  return (
+    '<h2>Payment verification</h2><p>Open an order reference to verify funds or request a correction. Review reminders never release stock.</p>' +
+    list(
+      rows.map(
+        (o) => `<section class="cardbox verification">
+ <div class="headrow">${btn('order', e(o.ref), 'dark', o.id)}<strong>${e(o.address.name)} · ${php(o.total)}</strong></div>
+ <p>${e(o.state)} · ${e(o.method)} · <b>${e(o.payment)}</b></p>
+ ${o.items.map((i) => '<div class="item">' + (i.image ? '<img loading="lazy" alt="" src="' + e(i.image) + '">' : '') + '<div>' + e(i.title) + ' · US ' + e(i.size) + ' × ' + i.qty + '</div></div>').join('')}
+ <p>Reserved ${date(o.created)} ${o.expires ? '<strong data-end="' + o.expires + '"></strong>' : ''}</p>
+ ${o.proof ? '<p>Submitted ' + date(o.submitted) + ' · ' + e(o.reference) + ' <a class="link" target="_blank" rel="noopener" href="/media/' + o.proof + '">View private proof ↗</a></p>' : ''}
+ ${o.payment === 'Under Review' ? '<b data-wait="' + o.submitted + '"></b>' : ''}
+ ${o.assistance_at && !o.resolved_at ? '<b>Late payment assistance requested</b>' : ''}</section>`,
+      ),
+      'No orders in this view.',
+    )
+  )
+}
+function reminders() {
+  const el = $('#reviewAlerts')
+  if (!s || !el) return
+  const waiting = s.orders.filter((o) => o.payment === 'Under Review' && o.stock === 'held')
+  const pending = s.orders.filter((o) => o.assistance_at && !o.resolved_at)
+  const counts = [1, 6, 12, 24]
+    .map((h) => [h, waiting.filter((o) => threshold(o.submitted) === h).length])
+    .filter((x) => x[1])
+  const msg = [
+    waiting.length ? waiting.length + ' awaiting verification' : '',
+    ...counts.map(([h, n]) => n + ' at ' + h + 'h+'),
+    pending.length ? pending.length + ' late claims' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  if (msg !== el.dataset.msg) {
+    el.dataset.msg = msg
+    el.innerHTML = msg ? '<a href="#Reservations">' + e(msg) + ' →</a>' : ''
+  }
+  document.querySelectorAll('[data-end]').forEach((x) => {
+    const n = Math.max(0, Math.ceil((Date.parse(x.getAttribute('data-end')) - now()) / 1000))
+    x.textContent = ' · ' + Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0') + ' remaining'
+  })
+  document
+    .querySelectorAll('[data-wait]')
+    .forEach(
+      (x) =>
+        (x.textContent =
+          'Waiting ' +
+          age(x.getAttribute('data-wait')) +
+          (threshold(x.getAttribute('data-wait')) ? ' · Review due' : '')),
+    )
+}
+setInterval(reminders, 1000)

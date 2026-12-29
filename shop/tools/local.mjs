@@ -6,7 +6,7 @@ import { random, makePassword } from '../core.mjs'
 import { existsSync, writeFileSync } from 'node:fs'
 
 async function examples() {
-  if (!existsSync('catalog/config.js')) return []
+  if (process.env.STORE_PREVIEW_PUBLIC_SEED !== 'true' || !existsSync('catalog/config.js')) return []
   globalThis.window = {}
   await import('../../catalog/config.js')
   const { url, key } = window.CATALOG_CONFIG
@@ -24,6 +24,7 @@ async function examples() {
   if (!r.ok) throw Error('Catalog unavailable')
   return r.json()
 }
+if (process.env.NODE_ENV === 'production') throw Error('Local preview disabled in production')
 const dir = join(homedir(), '.sneaker-turf-preview')
 const db = await cluster(dir, 55469, true)
 const { pool } = db
@@ -66,6 +67,8 @@ try {
   }
   if (!(await pool.query("select to_regprocedure('shop.signal_change()') ready")).rows[0].ready)
     await pool.query(sql('commerce_events'))
+  if (!(await pool.query("select to_regprocedure('shop.business_time()') ready")).rows[0].ready)
+    await pool.query(sql('payment_reservations'))
   let supabase
   if (existsSync('catalog/config.js')) {
     globalThis.window = {}

@@ -64,6 +64,21 @@ export function application(pool, config) {
       const m = await d.one('select scope from media where id=$1', uuid(req.params.id))
       check(m, 'File unavailable.', 404)
       if (['proof', 'request'].includes(m.scope)) admin(await identity(d, cookie(req)))
+      if (m.scope === 'payment') {
+        const link = req.get('X-Tracking')
+        if (!link) admin(await identity(d, cookie(req)))
+        else
+          check(
+            await d.one(
+              `select 1 from orders where tracking=$1 and method->>'qr'=$2 and stock='held' and
+           ((payment='Awaiting Payment' and expires>business_time()) or payment='Resubmission Requested')`,
+              link,
+              '/media/' + req.params.id,
+            ),
+            'Payment QR unavailable.',
+            403,
+          )
+      }
       return d.one('select data,scope from media where id=$1', req.params.id)
     })
     if (['product', 'banner'].includes(row.scope)) res.set('Cache-Control', 'public, max-age=604800, immutable')
@@ -82,6 +97,12 @@ export function application(pool, config) {
       ?.split('; ')
       .find((x) => x.startsWith(cookieName + '='))
       ?.slice(cookieName.length + 1)
+  app.get('/admin', async (req, res, next) => {
+    const token = cookie(req)
+    if (!token || !(await tx(pool, async (d) => (await identity(d, token)).admin)))
+      return res.redirect(303, '/admin/login')
+    next()
+  })
   app.use('/api', async (req, res, next) => {
     check(
       req.method === 'POST' && req.get('origin') === origin && req.get('X-Store') === '1',
@@ -109,7 +130,7 @@ export function application(pool, config) {
         if (scope === 'proof')
           check(
             (purchase = await d.one(
-              `select id from orders where tracking=$1 and stock='held' and expires>now() and payment in ('Awaiting Payment','Rejected') and method->>'type' not in ('COD','Pickup')`,
+              `select id from orders where tracking=$1 and stock='held' and ((payment='Awaiting Payment' and expires>business_time()) or payment='Resubmission Requested') and method->>'type' not in ('COD','Pickup')`,
               req.get('X-Tracking') || '',
             )),
             'Payment upload unavailable.',
@@ -147,7 +168,7 @@ export function application(pool, config) {
     const { area, action } = req.params
     if (
       area === 'auth' &&
-      ['signup', 'recover', 'login', 'owner'].includes(action) &&
+      ['signup', 'recover', 'login', 'owner', 'ownerRecover', 'ownerChange', 'ownerReset'].includes(action) &&
       typeof req.body.email === 'string'
     )
       await limit(
@@ -158,7 +179,8 @@ export function application(pool, config) {
       )
     if (['signup', 'recover', 'request', 'restock', 'place'].includes(action))
       await limit(pool, req.ip + '-' + action, 10, 3600)
-    if (area === 'orders' || ['place', 'summary', 'catalog'].includes(action)) await maintain(pool)
+    if ((area === 'orders' && action !== 'proof') || ['place', 'summary', 'catalog'].includes(action))
+      await maintain(pool)
     let set
     const result = await tx(pool, async (d) => {
       d.u = await identity(d, cookie(req))
@@ -191,8 +213,7 @@ export function application(pool, config) {
   })
   app.use((e, req, res, next) => {
     const known = (e.status && e.status < 500) || e.status === 503
-    if (!known && !['23505', 'P0001', '23503'].includes(e.code))
-      console.error('Store error', e.code || e.name, local ? e.message : '')
+    if (!known && !['23505', 'P0001', '23503'].includes(e.code)) console.error('Store error', e.code || e.name, '')
     const msg =
       e.type === 'entity.too.large'
         ? 'File or request too large.'
@@ -219,10 +240,9 @@ export function start(pool, config) {
     config.local ? '127.0.0.1' : '0.0.0.0',
     () => console.log('Sneaker Turf', config.origin),
   )
-  const timer = setInterval(
-    () => maintain(pool, config).catch((e) => console.error('Maintenance failed', e.code)),
-    30000,
-  )
+  const sweep = () => maintain(pool, config).catch((e) => console.error('Maintenance failed', e.code || e.name))
+  void sweep()
+  const timer = setInterval(sweep, 30000)
   server.stopLive = stream.close
   server.on('close', () => {
     stream.close()
@@ -236,7 +256,10 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     check(e[key], 'Missing ' + key)
   const origin = new URL(e.STORE_ORIGIN)
   check(
-    origin.protocol === 'https:' && origin.origin === e.STORE_ORIGIN && e.SUPABASE_URL.startsWith('https://'),
+    origin.protocol === 'https:' &&
+      origin.origin === e.STORE_ORIGIN &&
+      e.SUPABASE_URL.startsWith('https://') &&
+      new URL(e.SUPABASE_URL).origin === e.SUPABASE_URL,
     'Use HTTPS origins without trailing slashes.',
   )
   const address = new URL(e.DATABASE_URL)
@@ -247,7 +270,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     max: 5,
     connectionTimeoutMillis: 9000,
   })
-  await tx(pool, (d) => d.one('select shop_held from public.inventory_boxes,settings limit 1'))
+  await tx(pool, (d) => d.one('select shop_held,revision from public.inventory_boxes,orders limit 1'))
   pool.on('error', (e) => console.error('Database connection closed', e.code))
   start(pool, {
     origin: origin.origin,
@@ -255,6 +278,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     proxy: Number(e.TRUST_PROXY_HOPS || 0),
     supabase: e.SUPABASE_URL,
     publishable: e.SUPABASE_PUBLISHABLE_KEY,
+    requireMfa: e.STORE_REQUIRE_MFA === 'true',
     mail: e.RESEND_API_KEY && e.MAIL_FROM ? { key: e.RESEND_API_KEY, from: e.MAIL_FROM } : null,
   })
 }

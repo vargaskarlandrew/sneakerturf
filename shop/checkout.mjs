@@ -11,6 +11,13 @@ function unit(v, sales) {
   const before = cents(v.price)
   return before - Math.max(0, ...sales.filter((p) => !p.minimum && applies(p, v)).map((p) => off(p, before)))
 }
+const deliveryOption = ({ id, name, type, fee, minimum }) => ({
+  id,
+  name,
+  type,
+  fee: type === 'Pickup' ? 0 : fee,
+  minimum,
+})
 export async function listing(d) {
   const inventory = await products(d),
     offers = await promos(d),
@@ -53,7 +60,7 @@ export async function listing(d) {
       contact,
       pages,
       threshold,
-      shipping: shipping.filter((x) => x.active),
+      shipping: shipping.filter((x) => x.active).map(deliveryOption),
       payments: payments.filter((x) => x.active).map(({ type }) => type),
     },
   }
@@ -176,6 +183,16 @@ export async function checkout(d, b, place = false) {
     }
   }
   const settings = (await d.one('select config from settings for share')).config
+  if (place) {
+    const contact = address(b)
+    await d.one('select pg_advisory_xact_lock(hashtextextended($1,0))', contact.email)
+    const active = await d.one(
+      "select count(*)::int n from orders where stock='held' and (cart=$1 or address->>'email'=$2) and state in ('Awaiting Payment','Pending')",
+      cart,
+      contact.email,
+    )
+    check(active.n < 3, 'Please complete an existing reservation before starting another.', 429)
+  }
   const offers = await promos(d)
   let code
   if (b.voucher) {
@@ -192,7 +209,7 @@ export async function checkout(d, b, place = false) {
   const rows = await d.rows(
     `select c.qty,i.id,i.sku,i.size,i.price,i.cost,i.shop_product,i.quantity,i.shop_online,p.archived,p.title,p.brand,
  coalesce((select url from photos where product=p.id order by position limit 1),i.image_url) image
- from cart_items c join public.inventory i on i.id=c.variant join products p on p.id=i.shop_product where cart=$1 order by i.id for update of i`,
+ from cart_items c join public.inventory i on i.id=c.variant join products p on p.id=i.shop_product where cart=$1 order by i.id for update of i for share of p`,
     cart,
   )
   check(rows.length, 'Your bag is empty.')
@@ -220,7 +237,9 @@ export async function checkout(d, b, place = false) {
   let remaining = voucher,
     base = eligibleBase
   for (const x of eligible) {
-    const share = base ? Math.round((remaining * x.net) / base) : 0
+    const share = base
+      ? Number((BigInt(remaining) * BigInt(x.net) + BigInt(Math.floor(base / 2))) / BigInt(base))
+      : 0
     base -= x.net
     remaining -= share
     x.net -= share
@@ -233,22 +252,29 @@ export async function checkout(d, b, place = false) {
     offers.some(
       (p) => p.kind === 'Shipping' && subtotal - discount >= p.minimum && units.some((v) => applies(p, v)),
     )
-  const fee = free ? 0 : ship?.fee || 0
-  const total = subtotal - discount + fee
   const payments = allowed(settings, ship)
+  const method = payments.find((m) => m.type === b.payment)
+  const service = method?.type === 'COD' ? method.fee || 0 : 0
+  const fee = free || ship?.type === 'Pickup' ? 0 : ship?.fee || 0
+  const total = subtotal - discount + fee + service
   const quote = {
     subtotal,
     promo,
     voucher,
     discount,
     fee,
+    service,
     total,
     free,
-    options,
+    options: options.map(deliveryOption),
     payments: payments.map((m) => m.type),
     lines: rows.map((r) => ({
       id: r.id,
       qty: r.qty,
+      title: r.title,
+      size: r.size,
+      sku: r.sku,
+      price: cents(r.price),
       total: sum(
         units.filter((v) => v.id === r.id),
         'net',
@@ -256,9 +282,9 @@ export async function checkout(d, b, place = false) {
     })),
   }
   if (!place) return quote
+  check(total > 0, 'Contact support for a zero-value order.')
   check(settings.open, 'Checkout is currently closed.')
   const contact = address(b)
-  const method = payments.find((m) => m.type === b.payment)
   check(ship && method, 'Choose an available delivery and payment method.')
   check(
     b.total === total && JSON.stringify(b.lines) === JSON.stringify(quote.lines),
@@ -269,8 +295,8 @@ export async function checkout(d, b, place = false) {
   const ref = 'ST-' + random().slice(0, 12).toUpperCase(),
     tracking = random()
   const { id } = await d.one(
-    `insert into orders(ref,tracking,request_id,cart,account,address,delivery,method,subtotal,discount,fee,total,voucher,state,payment,stock,expires)
- values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'Awaiting Payment','held',now()+$15*interval '1 minute') returning id`,
+    `insert into orders(ref,tracking,request_id,cart,account,address,delivery,method,subtotal,discount,fee,total,voucher,state,payment,stock,created,expires,service_fee)
+ select $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,case when $14='Pending' then 'Unpaid' else 'Awaiting Payment' end,'held',t,t+$15*interval '1 minute',$16 from (select business_time() t) as stamp returning id`,
     ref,
     tracking,
     b.request,
@@ -281,11 +307,12 @@ export async function checkout(d, b, place = false) {
     method,
     subtotal,
     discount,
-    fee,
+    fee + service,
     total,
     code?.id,
     state,
-    state === 'Pending' ? settings.reviewMinutes : settings.minutes,
+    state === 'Pending' ? settings.reviewMinutes : 30,
+    service,
   )
   await actor(d, 'Reserved ' + ref)
   for (const v of rows) {
@@ -346,7 +373,7 @@ export async function stock(d, o, next) {
       if (l.sale) await d.rows('update public.sales set voided_at=now() where id=$1', l.sale)
       check(
         await d.one(
-          'update public.inventory_boxes set retired_at=null,sale_id=null,shop_held=false where id=$1 and sale_id is not distinct from $2 and (retired_at is not null or sale_id is not null) returning id',
+          'update public.inventory_boxes set retired_at=null,sale_id=null,shop_held=false where id=$1 and sale_id is not distinct from $2 and (shop_held or sale_id is not null) returning id',
           l.box,
           l.sale,
         ),
@@ -379,33 +406,38 @@ export async function stock(d, o, next) {
       await d.rows('update lines set sale=$1 where id=$2', id, l.id)
     }
   }
-  await d.rows('update orders set stock=$2,expires=null where id=$1', o.id, next)
+  o.stock = next
+  o.expires = null
 }
 export async function expire(pool) {
   await tx(pool, async (d) => {
     const expired = await d.rows(
-      "select * from orders where stock='held' and expires<=now() order by expires limit 40 for update skip locked",
+      "select * from orders where stock='held' and expires<=business_time() and ((state='Awaiting Payment' and payment='Awaiting Payment') or (state='Pending' and payment='Unpaid')) and not exists(select 1 from payments where purchase=orders.id) order by expires limit 40 for update skip locked",
     )
     for (const o of expired) {
-      await stock(d, o, 'released')
-      await d.rows("update orders set state='Cancelled',updated=now() where id=$1", o.id)
-      await d.rows("insert into events(purchase,label) values($1,'Cancelled · reservation expired')", o.id)
-      await queue(
-        d,
-        o.address.email,
-        'Reservation expired · ' + o.ref,
-        'This order was cancelled. If you transferred funds, contact us with your reference.',
-        '/track#' + o.tracking,
-      )
-      if (o.payment !== 'Awaiting Payment')
+      // A reconciliation error must not roll back other orders in this batch.
+      await d.rows('savepoint expire_order')
+      try {
+        await stock(d, o, 'released')
+        await d.rows(
+          "update orders set state='Expired',payment='Unpaid',stock='released',expires=null,revision=revision+1,updated=business_time() where id=$1",
+          o.id,
+        )
+        await d.rows("insert into events(purchase,label) values($1,'Expired · released without payment')", o.id)
         await queue(
           d,
-          (await conf(d)).alerts,
-          'Check expired transfer · ' + o.ref,
-          'Reconcile any funds received before closing this order.',
-          '/admin#Orders',
+          o.address.email,
+          'Reservation expired · ' + o.ref,
+          'This order was cancelled. If you transferred funds, contact us with your reference.',
+          '/track#' + o.tracking,
         )
-      await audit(d, 'Expired', o.ref)
+
+        await audit(d, 'Expired', o.ref)
+      } catch (err) {
+        await d.rows('rollback to savepoint expire_order')
+        console.error('Reservation release pending reconciliation', o.ref, err.code || err.name)
+      }
+      await d.rows('release savepoint expire_order')
     }
   })
 }

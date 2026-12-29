@@ -18,7 +18,9 @@ Keep both existing deploy targets intact. Add a same-origin Node shop, using the
 - [x] 8. Hosting, restoration, owner guide, configuration and release checklist.
 
 Live prerequisites: approved branded host, separate staging database access, merchant terms, fees and payment details, verified sender. Preserve the existing QR domain. No public checkout until owner configuration.
-## Verification record • December 29, 2026
+## Historical checks before the audit • December 29, 2026
+
+Use the [audit report](../AUDIT_REPORT.md) and [current test results](../TEST_RESULTS.md) for the current revision.
 
 - Isolated Node 24 and real PostgreSQL with a local Supabase Auth fixture. Ten automated tests passed, including the existing QR permissions suite. Covered inventory migration, active admin checks, manual sales, label contention, concurrent last-pair checkout, retries, rejected total changes, expiration, cancellation, returns, refunds, customer isolation, recovery, campaigns, CSV, shipping, COD, reorder, reviews and restock queue.
 - Chromium and WebKit passed guest purchase, admin proof approval, proof denial for a customer, registration via private test outbox, guest history isolation, wishlist persistence, size, search, bag, responsive and sitemap checks. Tested 390px storefront, 768px admin tablet and desktop. This is browser-engine coverage. Real Instagram, Facebook and iPhone browsers still need device testing.

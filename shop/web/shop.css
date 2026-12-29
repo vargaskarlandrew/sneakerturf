@@ -1096,3 +1096,114 @@ td {
     scroll-behavior: auto !important;
   }
 }
+.hold,
+#reviewAlerts:not(:empty) {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 8px;
+  background: #e8f5ee;
+  color: #103d2c;
+  border-left: 4px solid #247547;
+  margin-block: 16px;
+  line-height: 1.45;
+}
+.hold.urgent,
+#reviewAlerts:not(:empty) {
+  color: #712400;
+  background: #fff1dc;
+  border-color: #c75822;
+}
+#holdClock {
+  font:
+    500 42px/1.2 Plex,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.verification {
+  margin-block: 16px;
+  overflow-wrap: anywhere;
+}
+.verification .item img {
+  width: 68px;
+  height: 68px;
+}
+.owner aside {
+  overflow-y: auto;
+}
+.owner aside .link {
+  font-size: 13px;
+}
+:focus-visible {
+  outline: 3px solid #438950;
+  outline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .paper.read {
+    margin: 18px auto;
+    width: calc(100% - 24px);
+    padding: 18px;
+  }
+  .owner .tools label {
+    max-width: 100%;
+  }
+  .paper.read h1 {
+    font-size: clamp(23px, 7vw, 35px);
+  }
+  .owner .cardbox {
+    padding: 13px;
+  }
+  .choose button,
+  .outline,
+  .icon,
+  .link {
+    min-height: 44px;
+  }
+  .admin-security {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+}
+.ownerLogin .eyebrow {
+  color: #247246;
+  margin-top: 32px;
+}
+.ownerLogin h1 {
+  font-size: 46px;
+}
+.ownerLogin {
+  box-shadow: 0 8px 40px #132e2210;
+}
+.ownerLogin .tools {
+  justify-content: space-between;
+}
+.ownerLogin p {
+  line-height: 1.55;
+}
+.ownerLogin .cta {
+  color: #fff;
+  background: #0b382b;
+}
+@media (max-width: 820px) {
+  .owner aside div a {
+    padding: 14px;
+  }
+  .owner .desk,
+  .owner #data {
+    min-width: 0;
+  }
+  .verification .item > div {
+    display: block !important;
+  }
+}
+
+.item .pairSize {
+  display: block;
+}
+#merchantQR img {
+  display: block;
+  width: min(100%, 280px);
+  height: auto;
+  margin: 1rem auto;
+}

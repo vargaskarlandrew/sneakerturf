@@ -1,5 +1,4 @@
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
-import { promisify } from 'node:util'
 import { createClient } from '@supabase/supabase-js'
 export const random = () => randomBytes(32).toString('hex')
 export const hash = (x) => createHash('sha256').update(x).digest('hex')
@@ -125,7 +124,11 @@ export async function actor(d, reason) {
   )
 }
 const derive = async (pw, salt) =>
-  promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
+  new Promise((resolve, reject) =>
+    scrypt(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }, (err, buf) =>
+      err ? reject(err) : resolve(buf),
+    ),
+  )
 export async function makePassword(p) {
   check(typeof p === 'string' && p.length >= 12 && p.length <= 160, 'Use a password of 12–160 characters.')
   const salt = random()
@@ -133,6 +136,7 @@ export async function makePassword(p) {
 }
 export async function auth(d, path, b, config) {
   if (path === 'logout') {
+    if (d.u.admin) await audit(d, 'Owner sign-out', d.u.id)
     await d.rows('delete from sessions where id=$1', d.u.sid)
     d.cookie = ''
     return {}
@@ -153,6 +157,7 @@ export async function auth(d, path, b, config) {
     await d.rows('delete from sessions where account=$1', challenge.account)
     return { message: 'Password saved. Sign in to continue.' }
   }
+  if (['ownerChange', 'ownerRecover', 'ownerReset'].includes(path)) return ownerAccess(d, config, path, b)
   const address = email(b.email)
   let acc = await d.one('select * from accounts where email=$1', address)
   if (['signup', 'recover'].includes(path)) {
@@ -180,16 +185,8 @@ export async function auth(d, path, b, config) {
   const password = b.password
   check(typeof password === 'string' && password.length <= 160 && password.length > 0)
   if (path === 'owner' && !config.local) {
-    const client = createClient(config.supabase, config.publishable, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    })
-    const { data, error } = await client.auth.signInWithPassword({ email: address, password })
-    check(!error && data.user?.email_confirmed_at, 'Check your verified owner credentials.', 401)
-    const member = await d.one(
-      "select user_id from public.members where user_id=$1 and active and role='admin'",
-      data.user.id,
-    )
-    check(member, 'Owner access required.', 403)
+    const data = await verifiedOwner(d, config, address, b)
+
     acc = await d.one(
       `insert into accounts(email,verified,member_id,name) values($1,true,$2,'Store owner')
   on conflict(member_id) do update set verified=true returning *`,
@@ -201,6 +198,7 @@ export async function auth(d, path, b, config) {
     const match = timingSafeEqual(await derive(password, salt), Buffer.from(digest, 'hex'))
     check(match && acc?.verified && !!acc.member_id === (path === 'owner'), 'Email or password incorrect.', 401)
   }
+  if (acc.member_id) await audit({ ...d, u: acc }, 'Owner sign-in', acc.id)
   const prev = await cartId(d)
   const token = random()
   await d.rows(
@@ -228,4 +226,83 @@ export async function auth(d, path, b, config) {
   }
   d.cookie = token
   return {}
+}
+
+// Session-scoped Auth client. No service role, credentials or provider session in the browser.
+function provider(config) {
+  return (
+    config.ownerProvider ||
+    createClient(config.supabase, config.publishable, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    }).auth
+  )
+}
+async function verifiedOwner(d, config, address, b, client = provider(config), reset = false) {
+  const denied = 'Unable to verify owner access. Check your sign-in details and authenticator code.'
+  check(!address.endsWith('.test') && !address.endsWith('.invalid'), denied, 401)
+  if (!reset)
+    check(typeof b.password === 'string' && b.password.length > 0 && b.password.length <= 160, denied, 401)
+  const { data, error } = reset
+    ? await client.verifyOtp({ email: address, token: str(b.code, 20), type: 'recovery' })
+    : await client.signInWithPassword({ email: address, password: b.password })
+  check(!error && data.user?.email_confirmed_at && data.session, denied, 401)
+  const member = await d.one(
+    "select user_id from public.members where user_id=$1 and active and role='admin'",
+    data.user.id,
+  )
+  check(member, denied, 401)
+  const factors = await client.mfa.listFactors()
+  check(!factors.error && factors.data, denied, 401)
+  const factor = factors.data.totp.find((f) => f.status === 'verified')
+  if (factor) {
+    check(/^\d{6}$/.test(b.otp || ''), denied, 401)
+    const result = await client.mfa.challengeAndVerify({ factorId: factor.id, code: b.otp })
+    check(!result.error && result.data?.access_token, denied, 401)
+  } else check(!config.requireMfa && !factors.data.all.some((f) => f.status === 'verified'), denied, 401)
+  return data
+}
+async function ownerAccess(d, config, path, b) {
+  if (path === 'ownerChange') admin(d.u)
+  if (path === 'ownerRecover') {
+    check(!config.local, 'Use the local recovery command in the owner guide.')
+    const address = email(b.email)
+    const member = await d.one(
+      "select 1 from public.members where lower(email)=$1 and active and role='admin'",
+      address,
+    )
+    if (member && !address.endsWith('.test')) await provider(config).resetPasswordForEmail(address)
+    return {
+      message:
+        'If eligible, check your email for the recovery code. Contact the store operator if it does not arrive.',
+    }
+  }
+  check(typeof b.next === 'string' && b.next.length >= 12 && b.next.length <= 160, 'Use 12–160 characters.')
+  let member
+  if (config.local) {
+    check(path === 'ownerChange', 'Use the local recovery command in the owner guide.')
+    const a = await d.one('select password from accounts where id=$1 for update', d.u.id)
+    const [salt, digest] = a.password.split(':')
+    check(
+      timingSafeEqual(
+        await derive(typeof b.password === 'string' && b.password.length <= 160 ? b.password : '', salt),
+        Buffer.from(digest, 'hex'),
+      ),
+      'Check the current password.',
+      401,
+    )
+    await d.rows('update accounts set password=$1 where id=$2', await makePassword(b.next), d.u.id)
+    member = d.u.member_id
+  } else {
+    const client = provider(config)
+    const data = await verifiedOwner(d, config, email(b.email), b, client, path === 'ownerReset')
+    member = data.user.id
+    check(path === 'ownerReset' || member === d.u.member_id, 'Use your own owner account.', 403)
+    const result = await client.updateUser({ password: b.next })
+    check(!result.error, 'Password change declined. Check password rules and try again.')
+    await client.signOut().catch(() => {})
+  }
+  await d.rows('delete from sessions using accounts where accounts.id=sessions.account and member_id=$1', member)
+  await audit(d, path === 'ownerChange' ? 'Owner password changed' : 'Owner password recovered', member)
+  d.cookie = ''
+  return { message: 'Password updated. Sign in again.' }
 }

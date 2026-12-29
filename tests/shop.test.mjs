@@ -24,6 +24,7 @@ test.before(async () => {
   variant = (await pool.query("select id from inventory where size='9'")).rows[0].id
   await pool.query(sql('commerce'))
   await pool.query(sql('commerce_events'))
+  await pool.query(sql('payment_reservations'))
   account = (
     await pool.query(
       "insert into shop.accounts(email,member_id,verified,password) values('owner@example.test',$1,true,$2) returning *",
@@ -134,7 +135,15 @@ test('unique order and last pair under true concurrent checkouts', async () => {
 import { orders } from '../shop/orders.mjs'
 const manage = (action, b = {}) =>
   run(async (d) =>
-    orders(d, action, { ...(await d.one('select id,state,payment from orders where id=$1', orderId)), ...b }),
+    orders(d, action, {
+      confirmed: true,
+      inspected: true,
+      ...(await d.one(
+        'select id,state,payment,revision,(total::numeric/100)::numeric(12,2) as amount from orders where id=$1',
+        orderId,
+      )),
+      ...b,
+    }),
   )
 const stockCount = () =>
   run((d) =>
@@ -164,13 +173,15 @@ test('private proof, owner review, paid sale, fulfillment, stock-safe return and
   const initial = await read()
   assert(!initial.address && !initial.id && !initial.items[0].box_number)
   const proof = (await run((d) => d.one("insert into media(scope,data) values('proof','x') returning id"))).id
-  const pay = () => run((d) => orders(d, 'proof', { token, proof, reference: 'XYZ' }), guest)
+  const submission = randomUUID()
+  const pay = () =>
+    run((d) => orders(d, 'proof', { token, proof, reference: 'XYZ', submission, revision: 0 }), guest)
   await assert.rejects(pay(), /Attach/)
   await pool.query('update shop.media set purchase=$1 where id=$2', [orderId, proof])
   await pay()
-  await assert.rejects(pay())
-  assert.equal((await read()).payment, 'Payment Submitted')
-  await manage('review')
+  assert.match((await pay()).message, /already/)
+  assert.equal((await read()).payment, 'Under Review')
+  await assert.rejects(manage('cancel'))
   await manage('approve')
   await assert.rejects(manage('approve'))
   assert.equal((await read()).state, 'Confirmed')
@@ -192,10 +203,13 @@ test('cancel and repeated expiration restore exactly one QR box', async () => {
   await manage('cancel')
   await assert.rejects(manage('cancel'))
   await orderMore()
-  await pool.query("update shop.orders set expires=now()-interval '1 minute' where id=$1", [orderId])
+  await pool.query(
+    "update shop.orders set created=now()-interval '31 minutes', expires=now()-interval '1 minute' where id=$1",
+    [orderId],
+  )
   await Promise.all([expire(pool), expire(pool)])
   assert.deepEqual(await stockCount(), { quantity: 1, boxes: 1 })
-  assert.equal((await manage('order')).state, 'Cancelled')
+  assert.equal((await manage('order')).state, 'Expired')
 })
 import { account as self, notify } from '../shop/account.mjs'
 test('customer data isolation, password recovery, no local delivery', async () => {

@@ -1,6 +1,8 @@
 # Sneaker Turf PH
 
 ## E-commerce service
+Read the [pre-production audit](AUDIT_REPORT.md), [admin access guide](ADMIN_GUIDE.md), [checkout flow](CHECKOUT_FLOW.md) and [launch gates](PRODUCTION_CHECKLIST.md). Manual payments now require the third commerce migration, `supabase/payment_reservations.sql`.
+
 See [deployment and recovery](shop/RELEASE.md), [owner guide](shop/OWNER.md) and [implementation checklist](shop/PLAN.md). Start a separate isolated preview with `npm run shop:local`. The production shop service uses Node and PostgreSQL. Keep the Hub on its existing QR host.
 
 ## Business dashboard

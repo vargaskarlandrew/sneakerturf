@@ -44,21 +44,25 @@ export function panel(title, body, wide = false) {
   if (!p.open) p.showModal()
   p.scrollTop = 0
 }
+let toastJob
 export function toast(msg) {
   const el = $('#toast'),
     d = $('#panel')
   ;(d.open ? d : document.body).append(el)
   el.hidden = false
   el.textContent = msg
-  clearTimeout(toast.job)
-  toast.job = setTimeout(() => {
+  clearTimeout(toastJob)
+  toastJob = setTimeout(() => {
     el.hidden = true
     document.body.append(el)
   }, 4600)
 }
 export async function api(path, data = {}) {
   const binary = data instanceof File
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), binary ? 45000 : 20000)
   const r = await fetch('/api/' + path, {
+    signal: controller.signal,
     method: 'POST',
     headers: {
       'Content-Type': binary ? data.type : 'application/json',
@@ -67,6 +71,14 @@ export async function api(path, data = {}) {
     },
     body: binary ? data : JSON.stringify(data),
   })
+    .catch(() => {
+      throw Error('Connection interrupted. Reconnect and check status before retrying.')
+    })
+    .finally(() => clearTimeout(timer))
+  if (r.status === 403 && location.pathname === '/admin' && path !== 'auth/owner') {
+    location.replace('/admin/login?expired=1')
+    throw Error('Please sign in again.')
+  }
   const j = await r.json().catch(() => ({ error: 'Please check your connection and try again.' }))
   if (!r.ok || j.error) throw Error(j.error || 'Request failed.')
   return j
@@ -79,7 +91,8 @@ export const fileField = (label, name = 'photo', required = false) =>
   field(name, label, '', 'file', 'accept="image/png,image/webp,image/jpeg" ' + (required ? 'required' : ''))
 export function bind(actions, forms) {
   document.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-act]')
+    if (!(e.target instanceof Element)) return
+    const b = /** @type {HTMLButtonElement} */ (e.target.closest('[data-act]'))
     if (!b || b.disabled) return
     if (b.dataset.act === 'close') return $('#panel').close()
     b.disabled = true
@@ -94,18 +107,18 @@ export function bind(actions, forms) {
   document.addEventListener('submit', async (e) => {
     e.preventDefault()
     const f = e.target
-    if (f.dataset.busy) return
+    if (!(f instanceof HTMLFormElement) || f.dataset.busy) return
     const data = vals(f)
     f.dataset.busy = '1'
     const b = e.submitter
-    if (b) b.disabled = true
+    if (b instanceof HTMLButtonElement || b instanceof HTMLInputElement) b.disabled = true
     try {
-      await forms[f.id](data, f)
+      await forms[f.getAttribute('id')](data, f)
     } catch (err) {
       toast(err.message)
     } finally {
       delete f.dataset.busy
-      if (b) b.disabled = false
+      if (b instanceof HTMLButtonElement || b instanceof HTMLInputElement) b.disabled = false
     }
   })
 }
@@ -129,3 +142,22 @@ export function onChange(handler) {
   }
   addEventListener('pagehide', () => source.close(), { once: true })
 }
+
+document.addEventListener(
+  'error',
+  (ev) => {
+    const target = ev.target
+    if (!(target instanceof HTMLImageElement) || !target.closest('#app,#panel')) return
+    if (target.hasAttribute('srcset')) {
+      target.removeAttribute('srcset')
+      target.src = target.getAttribute('src')
+      return
+    }
+    const hint = document.createElement('span')
+    hint.className = 'quiet'
+    hint.textContent =
+      target.alt === 'Merchant QR' ? 'QR unavailable. Contact the store before paying.' : 'Image unavailable'
+    target.replaceWith(hint)
+  },
+  true,
+)

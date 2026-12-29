@@ -9,7 +9,7 @@ export async function products(d, owner = false) {
  left join lateral(select sum(s.quantity) sold from public.sales s join public.inventory i on i.id=s.inventory_id where i.shop_product=p.id and s.voided_at is null) stats on true
  ${owner ? '' : 'where not p.archived'} order by p.featured desc,p.created desc,p.title`)
   const vars = await d.rows(`select id,shop_product,sku,upper(trim(size)) as size,price::float8,quantity,image_url
- ${owner ? ',cost::float8,location,shop_online,updated_at,model' : ''}
+ ${owner ? ',cost::float8,location,shop_online,updated_at,model,(select count(*)::int from public.inventory_boxes b where b.inventory_id=inventory.id and b.shop_held) reserved,(select coalesce(sum(s.quantity),0)::int from public.sales s where s.inventory_id=inventory.id and voided_at is null) sold' : ''}
  from public.inventory ${owner ? '' : 'where shop_online'} order by price,created_at,id`)
   const map = new Map(list.map((p) => [p.id, { ...p, variants: [] }]))
   for (const v of vars) {
@@ -23,6 +23,7 @@ export async function products(d, owner = false) {
       !p.images.length
     )
       p.images.push(v.image_url)
+    if (owner) v.physical = v.quantity + v.reserved
     p.variants.push(v)
   }
   return [...map.values()].filter((p) => owner || p.variants.length)
@@ -89,6 +90,17 @@ export async function productSave(d, b, importing = false) {
         'Stock changed. Refresh before saving.',
         409,
       )
+      if (curr.size.trim().toUpperCase() !== size || curr.location !== loc)
+        check(
+          !(await d.one(
+            'select id from public.inventory where shop_product=$1 and upper(trim(size))=$2 and location=$3 and id<>$4',
+            id,
+            size,
+            loc,
+            v.id,
+          )),
+          'Existing size at this location. Adjust its quantity directly.',
+        )
       await d.rows(
         'update public.inventory set size=$2,location=$3,quantity=$4,price=$5,cost=$6,shop_online=$7,updated_at=clock_timestamp() where id=$1',
         v.id,
@@ -147,6 +159,7 @@ export async function adminActions(d, path, b) {
     return {}
   }
   if (path === 'import') {
+    /** @type {Record<string,string>[]} */
     let data
     try {
       data = parse(str(b.csv, 500000), { columns: true, skip_empty_lines: true, trim: true, bom: true })
@@ -191,6 +204,7 @@ export async function adminActions(d, path, b) {
     const inventory = await products(d, true)
     return {
       inventory,
+      serverTime: (await d.one('select business_time() t')).t,
       brands: await d.rows('select name from brands order by name'),
       categories: await d.rows('select name from categories order by name'),
       boxes: await d.rows(
@@ -208,7 +222,12 @@ export async function adminActions(d, path, b) {
       audit: await d.rows('select * from audit order by id desc limit 100'),
       settings: (await d.one('select config from settings')).config,
       orders: await d.rows(
-        'select id,ref,state,payment,address,total,created,stock,expires,courier,waybill from orders order by created desc',
+        `select o.id,o.ref,o.state,o.payment,o.address,o.total,o.created,o.stock,o.expires,o.courier,o.waybill,
+          o.method->>'type' as method,o.assistance_at,o.resolved_at,
+          (select json_agg(json_build_object('title',title,'size',size,'qty',qty,'image',image)) from
+           (select title,size,image,count(*) qty from lines where purchase=o.id group by title,size,image) l) as items,
+          pay.reference,pay.proof,pay.submitted
+          from orders o left join lateral (select reference,proof,submitted from payments where purchase=o.id and proof is not null order by submitted desc limit 1) pay on true order by created desc`,
       ),
       customers:
         await d.rows(`with people as (select email from accounts where verified and member_id is null union select address->>'email' from orders)

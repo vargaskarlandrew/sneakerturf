@@ -5,7 +5,6 @@ import {
   api,
   btn,
   submit,
-  box,
   select,
   field as f,
   vals,
@@ -81,8 +80,7 @@ let S,
   quote,
   orderDraft = {},
   voucher = '',
-  request = '',
-  current = 0
+  request = ''
 const collection = params.get('view') || 'All pairs'
 const search = (p) => [p.title, p.brand, p.code, p.colorway, p.category].join(' ').toLowerCase()
 const matches = (p, q) =>
@@ -96,7 +94,7 @@ const recent = () => localList('turf.recent').map(P).filter(Boolean)
 const modes = ['All pairs', 'New arrivals', 'Best sellers', 'On sale', 'Recently viewed', 'Wishlist']
 function countdown() {
   document.querySelectorAll('[data-until]').forEach((el) => {
-    const ms = Date.parse(el.dataset.until) - Date.now()
+    const ms = Date.parse(el.getAttribute('data-until')) - Date.now()
     if (ms <= 0) {
       el.textContent = 'Ended'
       return
@@ -127,7 +125,7 @@ function footer() {
    .slice(0, 6)
    .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
    .join('')}</div>
- <div><strong>Store information</strong>${Object.entries(pages)
+ <div><strong>Store information</strong><a href="/admin">Owner sign in</a>${Object.entries(pages)
    .slice(6)
    .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
    .join('')}</div></footer>`
@@ -235,7 +233,7 @@ function grid() {
     q = params.get('q') || ''
   document
     .querySelectorAll('#brands button')
-    .forEach((el) => el.setAttribute('aria-pressed', el.dataset.id === (brand || '')))
+    .forEach((el) => el.setAttribute('aria-pressed', String(el.getAttribute('data-id') === (brand || ''))))
   const mode = sort || (collection === 'Best sellers' ? 'sold' : collection === 'New arrivals' ? 'new' : '')
   let pool = (collection === 'Recently viewed' ? recent() : S.inventory).filter((p) => {
     if (
@@ -249,7 +247,8 @@ function grid() {
       (!size && !budget) ||
       variants(p).some(
         (v) =>
-          (!size || size === v.size) && (!budget || (budget === 'more' ? v.net > 600000 : v.net <= budget * 100)),
+          (!size || size === v.size) &&
+          (!budget || (budget === 'more' ? v.net > 600000 : v.net <= Number(budget) * 100)),
       )
     )
   })
@@ -317,6 +316,7 @@ function totals(q) {
     ['Promotion', -q.promo],
     ['Voucher', -q.voucher],
     ['Shipping', q.fee],
+    ...(q.service ? [['COD fee', q.service]] : []),
     ['Total', q.total],
   ]
     .filter(([k]) => k !== 'Voucher' || q.voucher !== null)
@@ -397,7 +397,10 @@ async function calculate() {
     $('#methods').innerHTML = select(
       'shipping',
       'Delivery method',
-      [['', 'Select delivery'], ...r.options.map((x) => [x.id, x.name + ' · ' + php(r.free ? 0 : x.fee)])],
+      [
+        ['', 'Select delivery'],
+        ...r.options.map((x) => [x.id, x.name + ' · ' + php(r.free || x.type === 'Pickup' ? 0 : x.fee)]),
+      ],
       b.shipping,
     )
     $('#payments').innerHTML =
@@ -430,7 +433,7 @@ function reviewOrder() {
   panel(
     'Review your order',
     `<p>${[a.name, a.email, a.mobile, a.street, a.barangay, a.city, a.province, a.region, a.postal, a.instructions].map(e).filter(Boolean).join(' · ')}</p><p>${e(quote.options.find((x) => x.id === a.shipping).name)} / ${e(a.payment)}</p>
- ${quote.lines.map((l) => '<p>' + e(P(V(l.id).shop_product).title) + ' · US ' + e(V(l.id).size) + ' × ' + l.qty + ' · ' + php(l.total) + '</p>').join('')}
+ ${quote.lines.map((l) => '<p>' + e(l.title) + ' · US ' + e(l.size) + ' × ' + l.qty + ' · ' + php(l.total) + '</p>').join('')}
  ${totals(quote)}<p><a href="/info/terms" target="_blank">Terms</a> · <a href="/info/privacy" target="_blank">Privacy</a></p>
  ${btn('place', 'Place order', 'cta')}`,
   )
@@ -505,14 +508,16 @@ const actions = {
     if (prod) $('.save').setAttribute('aria-pressed', S.saved.includes(prod.id))
     document
       .querySelectorAll('.save')
-      .forEach((b) => b.setAttribute('aria-pressed', S.saved.includes(b.dataset.id)))
+      .forEach((b) => b.setAttribute('aria-pressed', String(S.saved.includes(b.getAttribute('data-id')))))
     grid()
     toast(S.saved.includes(id) ? 'Added to wishlist' : 'Removed from wishlist')
   },
   size: (id) => {
     selected = id
     $('#retail').innerHTML = price(V(id))
-    document.querySelectorAll('.choose button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === id))
+    document
+      .querySelectorAll('.choose button')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-id') === id)))
   },
   slide: (i) =>
     $('.gallery').children[i].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' }),
@@ -567,7 +572,16 @@ const actions = {
   },
   reviewOrder,
   place: async () => {
-    const r = await run('place', { ...orderDraft, request })
+    let r
+    try {
+      r = await run('place', { ...orderDraft, request })
+    } catch (err) {
+      const receipt = await run('receipt', { request }).catch(() => null)
+      if (!receipt)
+        throw Error('Connection interrupted. Reopen checkout before retrying. Do not place a separate order.')
+      if (!receipt.tracking) throw err
+      r = receipt
+    }
     try {
       sessionStorage.removeItem('voucher')
       sessionStorage.removeItem('pendingOrder')
@@ -625,7 +639,7 @@ async function init(next) {
   countdown()
   if ($('#filters'))
     $('#filters').onchange = () => {
-      for (const [k, v] of Object.entries(vals($('#filters')))) params.set(k, v)
+      for (const [k, v] of Object.entries(vals($('#filters')))) params.set(k, String(v))
       history.replaceState(null, '', '/?' + params + '#shop')
       grid()
     }
@@ -648,9 +662,11 @@ async function init(next) {
   }
   if ($('#delivery')) {
     $('#delivery').onchange = (ev) => {
-      if (['shipping', 'region', 'city'].includes(ev.target.name)) calculate()
+      if (['shipping', 'region', 'city', 'payment'].includes(ev.target.name)) calculate()
     }
-    document.querySelectorAll('[data-from]').forEach(
+    /** @type {NodeListOf<HTMLSelectElement>} */
+    const sizeFields = document.querySelectorAll('select[data-from]')
+    sizeFields.forEach(
       (el) =>
         (el.onchange = () =>
           change(el.dataset.from, 0, el.value).catch((err) => {
@@ -706,23 +722,145 @@ async function tracking() {
     )
   const o = await api('orders/track', { token: secret() })
   const m = o.method
+  if (o.payable && m.qr && /^\/media\/[a-f0-9-]{36}$/.test(m.qr)) {
+    fetch(m.qr, { headers: { 'X-Tracking': secret() } })
+      .then(async (response) => {
+        if (!response.ok) throw Error()
+        const reader = new FileReader()
+        const blob = await response.blob()
+        const src = await new Promise((resolve, reject) => {
+          reader.onerror = reject
+          reader.onload = () => resolve(String(reader.result))
+          reader.readAsDataURL(blob)
+        })
+        const img = document.createElement('img')
+        img.alt = 'Merchant QR'
+        img.src = src
+        $('#merchantQR')?.replaceChildren(img)
+      })
+      .catch(() => {
+        if ($('#merchantQR'))
+          $('#merchantQR').textContent =
+            'Payment QR unavailable. Refresh or contact the store before transferring.'
+      })
+  }
+  let synced = performance.now(),
+    stamp = Date.parse(o.serverTime),
+    checking = false,
+    disconnected = false,
+    lastCheck = -Infinity
+  const syncTime = async () => {
+    if (checking || document.hidden || $('#proof')?.dataset.busy) return
+    checking = true
+    lastCheck = performance.now()
+    try {
+      const fresh = await api('orders/track', { token: secret() })
+      if (fresh.revision !== o.revision) {
+        location.reload()
+        return
+      }
+      disconnected = false
+      synced = performance.now()
+      stamp = Date.parse(fresh.serverTime)
+      tick()
+    } catch {
+      disconnected = true
+      if ($('#clockNote'))
+        $('#clockNote').textContent = 'Reconnect to confirm your reservation before sending money.'
+    } finally {
+      checking = false
+    }
+  }
+  const tick = () => {
+    const el = $('#holdClock')
+    if (!el) return
+    const sec = Math.max(0, Math.ceil((Date.parse(o.expires) - stamp - (performance.now() - synced)) / 1000))
+    el.textContent = [Math.floor(sec / 60), sec % 60].map((n) => String(n).padStart(2, '0')).join(':')
+    const note = disconnected
+      ? 'Reconnect to confirm your reservation before sending money.'
+      : !sec
+        ? 'Time is up. Checking the order…'
+        : sec <= 60
+          ? '1 minute or less. Submit now.'
+          : sec <= 300
+            ? '5 minutes or less remaining.'
+            : sec <= 600
+              ? '10 minutes or less remaining.'
+              : 'Complete payment and submit proof before the timer expires.'
+    if ($('#clockNote').textContent !== note) $('#clockNote').textContent = note
+    el.parentElement.classList.toggle('urgent', sec <= 600)
+    if (!sec) {
+      $('#proof button').disabled = true
+      $('#paymentDirections').hidden = true
+      if (!checking && performance.now() - lastCheck > 4000) syncTime()
+    }
+  }
+  if (o.expires && o.payable) {
+    setInterval(tick, 500)
+    setTimeout(tick, 0)
+  }
+  setInterval(syncTime, 15000)
+  document.addEventListener('visibilitychange', syncTime)
+  const groups = new Map()
+  for (const item of o.items) {
+    const key = JSON.stringify([item.title, item.sku, item.size])
+    if (!groups.has(key)) groups.set(key, { ...item, qty: 0, sum: 0 })
+    const g = groups.get(key)
+    g.qty++
+    g.sum += +item.net
+  }
+  const copy = {
+    'Under Review':
+      'Payment proof submitted successfully!\n\nYour pair is secured while we verify your payment. You will receive an update once our team confirms your transaction.',
+    'Resubmission Requested':
+      'Your pair is still reserved. Upload a clearer proof below. Do not pay a second time.',
+    Rejected: 'Payment rejected and order cancelled. Contact us if your account was debited.',
+  }
+  const message =
+    o.state === 'Awaiting Payment' && !o.payable
+      ? 'Your payment window has closed. Do not transfer funds. Refresh for the final status or contact us for help.'
+      : o.state === 'Expired'
+        ? 'Your reservation has expired. The pair has been released back into inventory. Please check availability before placing another order.'
+        : o.state === 'Confirmed' && o.payment === 'Paid'
+          ? 'Payment verified! Your order is confirmed and will be prepared for shipment.'
+          : copy[o.payment]
   return paper(
     o.ref,
-    `<h2>${o.state}</h2><p>Order received ${date(o.created)}. Save this private link to check your order.</p>
- ${btn('trackCopy', 'Copy tracking link', 'outline')}
- <p>${e(o.delivery)} · ${e(o.courier)} ${e(o.waybill)}</p>
- <h3>${e(m.type)} · ${o.payment}</h3>${o.expires ? '<p>Stock held until ' + date(o.expires) + ' (Philippine time).</p>' : ''}
- ${
-   o.payable
-     ? `<p class="prose">${e(m.instructions)}</p><strong>${e(m.account)}</strong>${m.qr ? photo(m.qr, 'Merchant QR') : ''}
- <form id="proof">${f('reference', 'Transaction reference')}${fileField('Payment screenshot · JPEG, PNG or WebP up to 4 MB', 'photo', true)}${submit('Submit payment for review · ' + php(o.total))}</form>`
-     : ''
- }
- ${o.items.map((x) => '<div class="item">' + photo(x.image, x.title) + '<div>' + e(x.title) + '<br>US ' + e(x.size) + ' · ' + php(x.net) + '</div></div>').join('')}
- ${totals({ ...o, promo: o.discount, voucher: null })}
- <h3>Order history</h3><ol class="timeline">${o.events.map((t) => '<li>' + e(t.label) + '<small>' + date(t.at) + '</small></li>').join('')}</ol>
- ${btn('refresh', 'Refresh status', 'outline')} <a class="link" href="/info/contact">Contact us</a>`,
+    `
+    <h2>${e(o.state)}</h2>
+    ${o.expires && o.payable ? '<div class="hold"><strong>Your sneakers are reserved for</strong><b id="holdClock" role="timer">--:--</b><span id="clockNote" role="status"></span></div>' : ''}
+    ${message ? '<p class="hold prose">' + e(message) + '</p>' : ''}
+    ${o.reason ? '<p><strong>Store note</strong> · ' + e(o.reason) + '</p>' : ''}
+    <h3>${e(m.type)} · ${e(o.payment)}</h3>
+    <strong>${o.payable || (o.payment === 'Unpaid' && o.expires) ? 'Amount due' : 'Order total'} · ${php(o.total)}</strong>
+    <p>Save this private link to check your order. ${btn('trackCopy', 'Copy tracking link', 'link')}</p>
+    ${[...groups.values()].map((x) => '<div class="item">' + photo(x.image, x.title) + '<div>' + e(x.title) + '<span class="pairSize">US ' + e(x.size) + ' · Qty ' + x.qty + ' · ' + php(x.sum) + '</span></div></div>').join('')}
+    <p>${e(o.delivery)} · ${e(o.courier)} ${e(o.waybill)}<br>${e(o.instructions)}</p>
+    ${
+      o.payable
+        ? `<div id="paymentDirections"><p class="prose">${e(m.instructions)}</p><strong>${e(m.account)}</strong>${m.qr ? '<div id="merchantQR">Loading merchant QR…</div>' : ''}
+    <form id="proof" data-revision="${o.revision}">${f('reference', 'Transaction reference')}${fileField('Upload Proof of Payment · JPEG, PNG or WebP up to 4 MB', 'photo', true)}
+    <small>Choosing an image does not submit it. Wait for the Under Review confirmation.</small>${submit('Confirm Payment Submission')}</form></div>`
+        : o.payment === 'Unpaid' && !['Cancelled', 'Returned', 'Expired'].includes(o.state)
+          ? '<p>' +
+            e(m.instructions || 'Pay when you receive your pair.') +
+            '</p>' +
+            (o.expires ? '<p>Awaiting store confirmation until ' + date(o.expires) + '</p>' : '')
+          : ''
+    }
+    ${o.state === 'Expired' ? btn('again', 'Buy Again', 'dark') + (o.helpRequested ? '<p>' + (o.resolved ? 'Assistance reviewed. Please contact the store.' : 'Your request is with the team.') + '</p>' : '<form id="lateHelp"><h3>Already transferred money?</h3><p>Do not send more money. The team will check your transfer. This does not reserve stock.</p>' + f('message', 'Reference and transfer time only. Never send a PIN.', '', 'textarea', 'required maxlength="500"') + submit('Request payment assistance') + '</form>') : ''}
+    ${totals({ ...o, promo: o.discount, voucher: null })}
+    <h3>Order history</h3><ol class="timeline">${o.events.map((t) => '<li>' + e(t.label) + '<small>' + date(t.at) + '</small></li>').join('')}</ol>
+    ${btn('refresh', 'Refresh status', 'outline')} <a class="link" href="/info/contact">Contact us</a>`,
   )
+}
+actions.again = async () => {
+  await api('orders/again', { token: secret() })
+  location.assign('/bag')
+}
+forms.lateHelp = async (b) => {
+  await api('orders/help', { token: secret(), message: b.message })
+  location.reload()
 }
 actions.trackCopy = async () => {
   try {
@@ -738,9 +876,21 @@ forms.track = (b) => {
     throw Error('Check the tracking link.')
   location.replace(u.href)
 }
-forms.proof = async (b) => {
-  const proof = await upload('proof', b.photo)
-  await api('orders/proof', { token: secret(), reference: b.reference, proof: proof.id })
+forms.proof = async (b, form) => {
+  const key = [b.photo.name, b.photo.size, b.photo.lastModified, b.reference].join('|')
+  if (form.dataset.key !== key) {
+    const proof = await upload('proof', b.photo)
+    form.dataset.key = key
+    form.dataset.submission = crypto.randomUUID()
+    form.dataset.proof = proof.id
+  }
+  await api('orders/proof', {
+    token: secret(),
+    reference: b.reference,
+    proof: form.dataset.proof,
+    submission: form.dataset.submission,
+    revision: Number(form.dataset.revision),
+  })
   location.reload()
 }
 if (path === '/track' || path === '/activate') window.onhashchange = () => location.reload()
@@ -896,7 +1046,7 @@ function information() {
     order:
       '1. Pick a pair and select your US size.\n2. Check your bag, enter a voucher if applicable and continue to checkout.\n3. Add your delivery details. Choose an available shipping and payment method.\n4. Check the total and place your order.\n5. Save your private link. Follow the payment instructions and check the order status there.',
     payment:
-      'Choose from the available methods at checkout. For transfers, follow the instructions on your order page and submit the reference and a clear screenshot before your hold expires. Our team verifies the funds before confirming payment.',
+      'Choose from the available methods at checkout. For transfers, follow the instructions on your order page and submit the reference and a clear screenshot within 30 minutes. Our team verifies the funds before confirming payment.',
     shipping:
       'Enter your region and city at checkout for eligible options and final fees. Use your tracking page for pickup updates or courier details.',
     returns:

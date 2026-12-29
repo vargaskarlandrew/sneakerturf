@@ -5,6 +5,7 @@ const titles = {
   '/': 'Sneakers in the Philippines',
   '/bag': 'Shopping bag',
   '/admin': 'Store admin',
+  '/admin/login': 'Owner sign in',
   '/checkout': 'Checkout',
   '/track': 'Track order',
   '/account': 'Your account',
@@ -25,7 +26,7 @@ for (const [k, v] of Object.entries({
   size: 'Size guide',
 }))
   titles['/info/' + k] = v
-const privatePath = ['/account', '/activate', '/admin', '/bag', '/checkout', '/track']
+const privatePath = ['/account', '/activate', '/admin', '/admin/login', '/bag', '/checkout', '/track']
 const href = (p) =>
   '/sneakers/' +
   p.title

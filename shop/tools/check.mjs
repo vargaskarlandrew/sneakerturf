@@ -20,6 +20,7 @@ for (const f of [
   'catalog/assets/christmas-2026.webp',
   'supabase/commerce.sql',
   'supabase/commerce_events.sql',
+  'supabase/payment_reservations.sql',
   'shop/web/icons.svg',
 ])
   assert(existsSync(f), f)

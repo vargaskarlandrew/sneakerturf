@@ -30,7 +30,7 @@ const pick = (v, choices) => {
 const when = (v) => {
   check(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v), 'Enter a Philippine date and time.')
   const stamp = new Date(v + ':00+08:00')
-  check(!isNaN(stamp))
+  check(Number.isFinite(stamp.getTime()))
   return stamp
 }
 export async function content(d, key, b) {
@@ -82,7 +82,7 @@ export async function content(d, key, b) {
     const id = uuid(b.id)
     check(
       await d.one(
-        "select 1 from orders o join lines l on o.id=l.purchase where o.account=$1 and l.product=$2 and o.state in ('Delivered','Completed')",
+        "select 1 from orders o join lines l on o.id=l.purchase where o.account=$1 and l.product=$2 and o.payment='Paid' and o.state in ('Delivered','Completed')",
         d.u.id,
         id,
       ),
@@ -149,7 +149,7 @@ export async function content(d, key, b) {
       for (const k of ['instagram', 'facebook', 'messenger']) s[k] = url(b[k])
       for (const k of ['announcement', 'address', 'contact']) s[k] = str(b[k], 350, false)
       s.alerts = b.alerts ? email(b.alerts) : ''
-      s.minutes = int(b.minutes, 1440, 5)
+      s.minutes = 30
       s.reviewMinutes = int(b.reviewMinutes, 10080, 15)
       s.threshold = int(b.threshold, 100)
       s.open = !!b.open
@@ -163,6 +163,7 @@ export async function content(d, key, b) {
       const type = pick(b.type, ['GCash', 'Maya', 'Bank transfer', 'COD', 'Pickup'])
       const m = {
         type,
+        fee: type === 'COD' ? money(b.fee || 0) : 0,
         account: str(b.account, 400, false),
         instructions: str(b.instructions, 2200, false),
         qr: await photo(d, b.qr, 'payment'),
@@ -183,7 +184,8 @@ export async function content(d, key, b) {
         region: str(b.region, 25, false),
         cities: str(b.cities, 1300, false),
         minimum: money(b.minimum),
-        fee: money(b.fee),
+        fee: type === 'Pickup' ? 0 : money(b.fee),
+        instructions: str(b.instructions, 500, false),
       }
       check(type !== 'Same-day' || rule.cities, 'Specify serviced cities for same-day delivery.')
       s.shipping = s.shipping.filter((x) => x.id !== rule.id).concat(rule)

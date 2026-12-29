@@ -1,5 +1,5 @@
 import { metadata } from './seo.mjs'
-import { check, tx, hash, cartId, uuid } from './core.mjs'
+import { check, hash, cartId, uuid } from './core.mjs'
 import { cart, checkout, listing, expire } from './checkout.mjs'
 import { content } from './content.mjs'
 import { account, notify } from './account.mjs'
@@ -22,7 +22,7 @@ export async function dispatch(d, area, action, b, config) {
         revision,
         ...(await cart(d, 'read', b)),
         local: config.local,
-        me: d.u.id ? { name: d.u.name, admin: d.u.admin, email: d.u.email } : null,
+        me: d.u.id ? { name: d.u.name, admin: d.u.admin, email: d.u.admin ? undefined : d.u.email } : null,
       }
     }
     if (action === 'receipt')
@@ -37,7 +37,13 @@ export async function dispatch(d, area, action, b, config) {
     if (['quote', 'place'].includes(action)) return checkout(d, b, action === 'place')
   }
   if (area === 'store' && action === 'session')
-    return { id: d.u.id, name: d.u.name, email: d.u.email, admin: d.u.admin, local: !!config.local }
+    return {
+      id: d.u.id,
+      name: d.u.name,
+      email: d.u.admin ? undefined : d.u.email,
+      admin: d.u.admin,
+      local: !!config.local,
+    }
   check(false, 'Unknown action', 404)
 }
 export const esc = (s) =>
@@ -46,7 +52,7 @@ export const esc = (s) =>
     (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[x],
   )
 export async function page(pool, config, req, res) {
-  const owner = req.path === '/admin'
+  const owner = ['/admin', '/admin/login'].includes(req.path)
   const head = await metadata(pool, config, req, res)
   if (res.headersSent) return
   res.type('html')
