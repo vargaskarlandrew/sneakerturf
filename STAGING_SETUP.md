@@ -13,7 +13,7 @@ npm run staging:start
 npm run staging:status
 ```
 
-Wait for **verified**. The launcher checks the staging environment and cluster, starts HTTPS and the private gateway, verifies the external login challenge, signs in as a tester, checks the authenticated storefront, Shop, admin sign-in and catalog response, then logs out. It displays the links and a QR code. Scan the QR with Camera on iPhone and open it in Safari. The QR contains only the website URL. Find the image and the private account files in `%LOCALAPPDATA%\SneakerTurf-Staging`. See the [owner guide](STAGING_OWNER_GUIDE.md).
+Wait for **verified**. The launcher allows up to 10 minutes for a new temporary hostname to resolve and pass the private HTTPS checks. Keep the startup window open during this time. The launcher checks the staging environment and cluster, starts HTTPS and the private gateway, verifies the external login challenge, signs in as a tester, checks the authenticated storefront, Shop, admin sign-in and catalog response, then logs out. It displays the links and a QR code. Scan the QR with Camera on iPhone and open it in Safari. The QR contains only the website URL. Find the image and the private account files in `%LOCALAPPDATA%\SneakerTurf-Staging`. See the [owner guide](STAGING_OWNER_GUIDE.md).
 
 | Destination | Append to the current HTTPS address |
 |---|---|

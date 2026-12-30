@@ -16,6 +16,8 @@ const state = path('state.json'),
   stop = path('stop.flag'),
   qr = path('scan.png')
 const local = 'https://127.0.0.1:5443'
+// DNS for a new Quick Tunnel can take several minutes to reach public resolvers.
+const tunnelWait = 10 * 60 * 1000
 const action = process.argv[2] || 'status'
 const remove = (f) => {
   if (existsSync(f)) unlinkSync(f)
@@ -147,8 +149,9 @@ async function serve() {
     }
     child.stdout.on('data', parse)
     child.stderr.on('data', parse)
-    for (let i = 0; i < 32 && !done && child.exitCode === null; i++) {
-      await pause(1600)
+    const deadline = Date.now() + tunnelWait
+    for (let i = 0; Date.now() < deadline && !done && child.exitCode === null; i++) {
+      await pause(i < 12 ? 1600 : 5000)
       if (!origin) continue
       try {
         const send = (url, init) =>
@@ -232,10 +235,13 @@ async function main() {
       windowsHide: true,
     })
     worker.unref()
-    for (let i = 0; i < 115; i++) {
+    const deadline = Date.now() + tunnelWait + 65000
+    for (let i = 0; Date.now() < deadline; i++) {
       await pause(1000)
       if (worker.exitCode !== null) throw Error('See private service.log for the staging startup error.')
       const s = status()
+      if (i === 59 && s?.phase === 'local' && !process.argv.includes('--local'))
+        console.log('Waiting for the private HTTPS address. DNS verification may take up to 10 minutes.')
       if (
         s &&
         (s.phase === 'verified' ||
