@@ -118,7 +118,18 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
   const [model, tone] = pair ? caption(pair) : ['Sneaker Turf PH', '']
   const label = custom && h.primary
   const target = label ? h.primaryLink : pair ? href(pair) : '/shop'
-  const hero = `<section class="cover ${large === '/assets/vomero.webp' ? 'field' : ''} ${small !== large ? 'mobileArtwork' : ''}">
+  const pairsWithPhotos = (codes) =>
+    codes.map((code) => all.find((p) => p.code === code && p.images[0])).filter(Boolean)
+  const adizero = pairsWithPhotos(['KK3677', 'KK3680'])
+  const split =
+    adizero.length === 2 && !(custom && (selected || h.desktop || h.mobile || h.headline || h.subtitle || label))
+  const hero = split
+    ? `<section class="cover split" aria-labelledby="collectionName">
+    ${adizero.map((p) => '<a class="campaignPhoto" href="' + href(p) + '"><img alt="' + e(p.title) + '" fetchpriority="high" src="' + e(p.images[0]) + '"></a>').join('')}
+    <div class="collectionTitle"><h1 id="collectionName">Adizero Evo SL</h1>
+    <a href="/shop?q=Adizero+Evo+SL&amp;availability=stock">Shop the collection ${icon('arrowupright')}</a></div>
+  </section>`
+    : `<section class="cover ${large === '/assets/vomero.webp' ? 'field' : ''} ${small !== large ? 'mobileArtwork' : ''}">
   ${large ? '<a class="campaignPhoto" href="' + e(target) + '"><picture><source media="(max-width:700px)" srcset="' + e(small) + '"><img alt="' + e(pair.title) + '" fetchpriority="high" src="' + e(large) + '"></picture></a>' : ''}
   <div class="caption">
   ${pair?.images[0] && large !== pair.images[0] ? photo(pair.images[0], '', 'loading="eager"') : ''}
@@ -149,13 +160,15 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
     .filter((r) => !h.reviews || h.reviews.includes(r.id))
   const perks = (h.benefits || benefits).filter((x) => x[1])
   const questions = (h.faq || faq).filter((x) => x[1])
-  const editorial = (
-    h.featured?.length ? stars : ['KK3677', 'KK3680'].map((code) => all.find((p) => p.code === code))
-  ).filter((p) => p && p.images.length)
+  const editorial = h.featured?.length
+    ? stars.filter((p) => p.images.length)
+    : split
+      ? pairsWithPhotos(['HQ1182 001', 'HF1553 200'])
+      : adizero
   const story = editorial.length ? editorial : stars.filter((p) => p.images.length)
   // Give the most recent eight pairs distinct placements when the edit overlaps.
   const elsewhere = new Set([
-    pair,
+    ...(split ? adizero : [pair]),
     ...(h.hidden?.includes('picks') ? [] : winners.slice(0, 4)),
     ...(h.hidden?.includes('featured') ? [] : story.slice(0, 3)),
   ])

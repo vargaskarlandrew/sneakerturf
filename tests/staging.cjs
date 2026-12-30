@@ -187,7 +187,14 @@ async function exercise(p, owner, lab, cat) {
   await owner.click('#homepage [type=submit]')
   await owner.waitForSelector('#toast:has-text("Saved")')
   await p.goto('/')
-  await ready(p, '.cover h1:has-text("Nike Vomero 5")')
+  await ready(p, '.cover h1:has-text("Adizero Evo SL")')
+  assert.equal(await p.locator('.split .campaignPhoto').count(), 2)
+  await p.click('.collectionTitle a')
+  await ready(p, '#grid article')
+  assert.equal(
+    await p.locator('#grid article').count(),
+    cat.inventory.filter((x) => /Adizero Evo SL/i.test(x.title) && x.variants.some((y) => y.quantity)).length,
+  )
   assert.equal(await p.locator('.notice').count(), 0)
   assert.equal((await summary(owner)).settings.homepage.headline, 'Preview only')
   console.log('Editor preview and expired hero/announcement passed')
