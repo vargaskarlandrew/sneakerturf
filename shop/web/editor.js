@@ -54,23 +54,23 @@ export function editor(s) {
       ) +
         field(
           'headline',
-          'Headline · use a new line for green text',
-          h.headline ?? 'Your next pair.\nRight here.',
+          'Headline · leave blank for the model name',
+          h.headline ?? '',
           'textarea',
           'maxlength="85"',
         ) +
-        text('subtitle', 'Supporting line', 'Discover your next everyday essential.') +
+        text('subtitle', 'Supporting line', '') +
         '<div class="editGrid">' +
         art('desktop', 'Desktop artwork', h.desktop) +
         art('mobile', 'Mobile artwork', h.mobile) +
-        links('primary', 'Primary', 'Shop now') +
-        links('secondary', 'Secondary', 'Explore new arrivals') +
+        links('primary', 'Campaign · blank opens the pair', '') +
+        links('secondary', 'Arrivals', 'All arrivals') +
         time('starts', 'Start hero') +
         time('ends', 'End hero') +
         '</div>',
     ) +
     group(
-      'Visibility &amp; order',
+      'Visibility &amp; order within main features or shopping links',
       order(h)
         .map(
           (k, i) =>

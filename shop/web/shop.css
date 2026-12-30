@@ -418,114 +418,11 @@ header .icon svg {
   line-height: 17px;
   border-radius: 50%;
 }
-#app .hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background-image: none;
-  background-color: #03130d;
-}
-#app #christmas {
-  background-color: #55030b;
-  --green: #ffda85;
-  --gold: #ffda85;
-}
-#app .hero-art {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  width: 100%;
-  height: 100%;
-  object-position: center 36%;
-}
-.hero h1 {
-  transform: skew(-9deg);
-}
-.hero #saleTitle.long {
-  font-size: min(6.3vw, 104px);
-  max-width: 45%;
-  overflow-wrap: anywhere;
-  line-height: 1.2;
-}
-#feature #saleTitle:before,
-#feature #saleTitle:after {
-  display: none;
-}
-.hero .time {
-  font: 14px Plex;
-  letter-spacing: 0.05em;
-  position: absolute;
-  bottom: 6%;
-  right: var(--pad);
-  padding: 9px 15px;
-  border: 1px solid #fff6;
-  background: #19120cb5;
-  color: #fff;
-  border-radius: 35px;
-}
-.time svg {
-  width: 16px;
-  margin-right: 4px;
-}
-.jump,
 .chips,
-.filterrow,
 .thumbs {
   display: flex;
   align-items: center;
   gap: 9px;
-}
-.jump {
-  gap: 30px;
-  overflow: auto;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--line);
-}
-.jump a {
-  white-space: nowrap;
-  padding: 25px 0 19px;
-  font-weight: 600;
-  color: var(--muted);
-  border-bottom: 3px solid transparent;
-}
-.jump .active {
-  border-color: #32974e;
-  color: var(--ink);
-}
-#filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-}
-#brands {
-  overflow: auto;
-  scrollbar-width: none;
-}
-.filterrow {
-  flex-wrap: wrap;
-}
-#filters label {
-  font-size: 0;
-}
-#filters select {
-  font-size: 13px;
-  border-radius: 5px;
-  border: 1px solid var(--line);
-  height: 42px;
-  min-height: 0;
-  margin: 0;
-  padding: 0 10px;
-  cursor: pointer;
-}
-#resultbar {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 2px 0 8px;
-}
-#resultbar .link {
-  font-size: 13px;
 }
 #shop {
   padding-bottom: 68px;

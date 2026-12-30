@@ -1,4 +1,4 @@
-import { esc as e, icon, php } from './shared.js'
+import { esc as e, icon } from './shared.js'
 export const sections = {
   brands: 'Shop by brand',
   arrivals: 'New arrivals',
@@ -81,6 +81,18 @@ export const visible = (h, at = Date.now()) =>
 function group(s) {
   return /W$/i.test(s) ? 'Women' : /^\d+(\.\d+)?M?$/i.test(s) ? 'Men' : 'Other'
 }
+// Preserve the recorded title. Separate model and colour only for recognized catalogue names.
+export function caption(p) {
+  const title = p.title.trim()
+  if (p.colorway)
+    return [title.endsWith(' ' + p.colorway) ? title.slice(0, -1 - p.colorway.length) : title, p.colorway]
+  const m = title.match(
+    /^((?:Nike )?Vomero 5|Adizero Evo SL|Adidas Samba(?: W)?|NB (?:1906r|204L|2002r|530|327)|Speedcat Ballet|Dunk Low|Nike P-6000|Jordan 1 (?:High|Low)|Jordan 11|KD 17|Lebron 22|Lebron NXXT|Precision 6|Immortality 4)\s+(.+)$/i,
+  )
+  if (!m) return [title, '']
+  const model = m[1].replace(/^NB /, 'New Balance ')
+  return [/^(Adizero|Vomero|Speedcat)/i.test(model) ? p.brand + ' ' + model : model, m[2]]
+}
 export function landing(S, { card, stock, href, cheapest, photo, sizes }, directory = false, preview = false) {
   const h = S.settings.homepage || {},
     active = (h.active ?? visible(h)) || preview
@@ -103,15 +115,16 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
   const custom = active && !!pair && (!h.hero || selected)
   const large = (custom && h.desktop) || (turf ? '/assets/vomero.webp' : pair?.images[0])
   const small = (custom && h.mobile) || large
-  const title = (custom && h.headline) || 'Your next pair.\nRight here.'
-  const [first, ...rest] = title.split('\n')
+  const [model, tone] = pair ? caption(pair) : ['Sneaker Turf PH', '']
+  const label = custom && h.primary
+  const target = label ? h.primaryLink : pair ? href(pair) : '/shop'
   const hero = `<section class="cover ${large === '/assets/vomero.webp' ? 'field' : ''} ${small !== large ? 'mobileArtwork' : ''}">
- ${large ? '<picture><source media="(max-width:700px)" srcset="' + e(small) + '"><img alt="' + e(pair?.title) + '" fetchpriority="high" src="' + e(large) + '"></picture>' : ''}
- <div class="coverText"><div class="editionTag"><i></i> SNEAKER TURF PH &nbsp; / &nbsp; CAVITE</div>
- <h1>${e(first)}<span>${e(rest.join(' '))}</span></h1>
- <p>${e((custom && h.subtitle) || 'Discover your next everyday essential.')}</p>
- <div class="coverButtons"><a href="${e((custom && h.primaryLink) || '/shop')}">${e((custom && h.primary) || 'Shop now')}${icon('arrowright')}</a><a href="${e((custom && h.secondaryLink) || '/new-arrivals')}">${e((custom && h.secondary) || 'Explore new arrivals')}</a></div></div>
- ${pair ? '<a class="coverLink" href="' + href(pair) + '">' + e(pair.title) + ' &nbsp; / &nbsp; ' + php(cheapest(pair).net) + icon('arrowupright') + '</a>' : ''}</section>`
+  ${large ? '<a class="campaignPhoto" href="' + e(target) + '"><picture><source media="(max-width:700px)" srcset="' + e(small) + '"><img alt="' + e(pair.title) + '" fetchpriority="high" src="' + e(large) + '"></picture></a>' : ''}
+  <div class="caption">
+  ${pair?.images[0] && large !== pair.images[0] ? photo(pair.images[0], '', 'loading="eager"') : ''}
+  <h1>${e((custom && h.headline) || model)}</h1>
+  <span>${e((custom && h.subtitle) || tone)}</span>
+  <a class="lineLink" href="${e(target)}">${e(label || (pair ? 'Shop this pair' : 'Shop sneakers'))}${icon('arrowupright')}</a></div></section>`
   const latest = [...all].sort((a, b) => Date.parse(b.created) - Date.parse(a.created))
   const top = all.filter((x) => x.sold > 0).sort((a, b) => b.sold - a.sold)
   const winners = top.length >= 3 ? top : picked(h.staff).length ? picked(h.staff) : stars
@@ -119,7 +132,15 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
     '<div class="editionTitle"><h2>' +
     e(name) +
     '</h2>' +
-    (link ? '<a href="' + link + '">View all ' + icon('arrowright') + '</a>' : '') +
+    (link
+      ? '<a href="' +
+        link +
+        '">' +
+        e((active && h.secondary) || 'All arrivals') +
+        ' ' +
+        icon('arrowright') +
+        '</a>'
+      : '') +
     '</div>'
   const products = (arr) => '<div class="productRun">' + arr.slice(0, 4).map(card).join('') + '</div>'
   const us = sizes(all.flatMap((p) => p.variants.filter((v) => v.quantity).map((v) => v.size)))
@@ -128,14 +149,30 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
     .filter((r) => !h.reviews || h.reviews.includes(r.id))
   const perks = (h.benefits || benefits).filter((x) => x[1])
   const questions = (h.faq || faq).filter((x) => x[1])
+  const editorial = (
+    h.featured?.length ? stars : ['KK3677', 'KK3680'].map((code) => all.find((p) => p.code === code))
+  ).filter((p) => p && p.images.length)
+  const story = editorial.length ? editorial : stars.filter((p) => p.images.length)
+  // Give the most recent eight pairs distinct placements when the edit overlaps.
+  const elsewhere = new Set([
+    pair,
+    ...(h.hidden?.includes('picks') ? [] : winners.slice(0, 4)),
+    ...(h.hidden?.includes('featured') ? [] : story.slice(0, 3)),
+  ])
+  const fresh = latest.slice(0, 8).filter((item) => !elsewhere.has(item))
+  const same = story.length > 1 && story.every((p) => caption(p)[0] === caption(story[0])[0])
   const parts = {
     brands: ordered.length && '<div class="brandBand"><strong>Shop by brand</strong>' + brandRow + '</div>',
-    arrivals: latest.length && heading('New arrivals', '/new-arrivals') + products(latest),
+    arrivals:
+      latest.length &&
+      heading('New arrivals', (active && h.secondaryLink) || '/new-arrivals') +
+        products(fresh.length >= 4 ? fresh : latest),
     featured:
-      stars.length &&
-      heading('In focus') +
-        '<div class="spotlights">' +
-        stars
+      story.length &&
+      '<div class="story"><h2>' +
+        e(same ? caption(story[0])[0] : 'In focus') +
+        '</h2><div class="storyPhotos">' +
+        story
           .slice(0, 3)
           .map(
             (p) =>
@@ -143,13 +180,13 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
               href(p) +
               '">' +
               photo(p.images[0], p.title) +
-              '<div>' +
-              e(p.title) +
+              '<span>' +
+              e(same ? caption(p)[1] : p.title) +
               icon('arrowupright') +
-              '</div></a>',
+              '</span></a>',
           )
           .join('') +
-        '</div>',
+        '</div></div>',
     budget:
       heading('Shop by budget') +
       '<div class="budgetRow">' +
@@ -177,7 +214,7 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
     picks: winners.length && heading(top.length >= 3 ? 'Best sellers' : 'Staff picks') + products(winners),
     benefits:
       perks.length &&
-      heading('Why shop with Sneaker Turf PH') +
+      heading('Store services') +
         '<div class="perkGrid">' +
         perks.map(([a, b]) => '<div><strong>' + e(a) + '</strong><p>' + e(b) + '</p></div>').join('') +
         '</div>',
@@ -211,11 +248,30 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
           .map(([q, a]) => '<details><summary>' + e(q) + icon('plus') + '</summary><p>' + e(a) + '</p></details>')
           .join(''),
   }
+  const order = [...new Set([...(h.order || []), ...Object.keys(sections)])].filter(
+    (k) => Object.hasOwn(parts, k) && parts[k] && !h.hidden?.includes(k),
+  )
+  const secondary = ['brands', 'budget', 'sizes', 'benefits', 'request', 'faq']
+  const supporting = order
+    .filter((k) => secondary.includes(k))
+    .map(
+      (k) =>
+        '<details id="' +
+        e(k) +
+        '"><summary>' +
+        e(sections[k]) +
+        icon('plus') +
+        '</summary>' +
+        parts[k] +
+        '</details>',
+    )
+    .join('')
   return (
     hero +
-    [...new Set([...(h.order || []), ...Object.keys(sections)])]
-      .filter((k) => Object.hasOwn(parts, k) && parts[k] && !h.hidden?.includes(k))
+    order
+      .filter((k) => !secondary.includes(k))
       .map((k) => '<section class="edition wrap" id="' + e(k) + '">' + parts[k] + '</section>')
-      .join('')
+      .join('') +
+    (supporting ? '<section class="wrap indexLinks">' + supporting + '</section>' : '')
   )
 }

@@ -40,7 +40,7 @@ async function api(page, route, data = {}, expected = 200) {
 }
 const summary = (p) => api(p, '/api/admin/summary')
 async function fit(p, label, shots = true) {
-  for (const width of [320, 375, 430, 768, 1440, 390]) {
+  for (const width of [320, 375, 430, 768, 1024, 1920, 1440, 390]) {
     await p.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
     await p.evaluate(() => document.fonts.ready)
     await p.waitForTimeout(95)
@@ -122,16 +122,41 @@ async function exercise(p, owner, lab, cat) {
   const product = cat.inventory.find((x) => x.code === 'JH6208')
   const v = product.variants.find((x) => x.size === '7.5W')
   assert.equal(v.quantity, 1)
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await p.locator('#arrivals .pair').first().hover()
   await p.click('#arrivals .quick')
   await ready(p, '.quickPhoto img')
   await p.click('[data-act=close]')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.goto('/brands')
   await p.click('.makers a:has-text("Adidas")')
   await ready(p, '#grid article')
-  assert((await p.locator('#grid .sku').allTextContents()).every((x) => x.includes('Adidas')))
+  assert.equal(await p.locator('#grid article').count(), cat.inventory.filter((x) => x.brand === 'Adidas').length)
   await p.goto('/')
+  await p.click('#sizes summary')
   await p.click('.sizeRow a:text-is("7.5W")')
   await ready(p, '#grid article')
-  assert((await p.locator('#grid .chips').allTextContents()).every((x) => x.includes('7.5W')))
+  assert.equal(
+    await p.locator('#grid article').count(),
+    cat.inventory.filter((x) => x.variants.some((y) => y.quantity && y.size === '7.5W')).length,
+  )
+  assert.equal(
+    await p.locator('#grid article > a[href$="size=7.5W"]').count(),
+    await p.locator('#grid article').count(),
+  )
+  await p.goto('/shop')
+  await p.selectOption('#sortPick', 'high')
+  assert.equal(await p.textContent('#sortName'), 'Price ↓')
+  await p.click('[data-act=filters]')
+  assert.equal(await p.locator('#filterDrawer').isVisible(), true)
+  await p.selectOption('[name=availability]', 'out')
+  await p.click('#filters [data-act=doneFilters]')
+  assert.equal(
+    await p.locator('#grid article').count(),
+    cat.inventory.filter((x) => !x.variants.some((y) => y.quantity)).length,
+  )
+  await p.click('[data-act=unfilter]')
+  assert.equal(await p.locator('#grid article').count(), cat.inventory.length)
   for (const k of ['under', 'mid', 'upper', 'premium']) {
     await p.goto('/shop?budget=' + k)
     await ready(p, '#matched:not(:empty)')
@@ -162,7 +187,7 @@ async function exercise(p, owner, lab, cat) {
   await owner.click('#homepage [type=submit]')
   await owner.waitForSelector('#toast:has-text("Saved")')
   await p.goto('/')
-  await ready(p, '.cover h1:has-text("Your next pair")')
+  await ready(p, '.cover h1:has-text("Nike Vomero 5")')
   assert.equal(await p.locator('.notice').count(), 0)
   assert.equal((await summary(owner)).settings.homepage.headline, 'Preview only')
   console.log('Editor preview and expired hero/announcement passed')
@@ -180,7 +205,8 @@ async function exercise(p, owner, lab, cat) {
   console.log('Labels, lab authorization, reset, sample, expiration passed')
   await owner.click('a[href="#Orders"]')
   await p.goto('/shop?q=JH6208')
-  await p.click('#grid .chips a:text-is("US 7.5W")')
+  await p.click('#grid article > a')
+  await p.click('[data-act=size]:has-text("7.5W")')
   await p.click('[data-act=add]')
   await p.click('a[href="/bag"].cta')
   await ready(p, '#quote .totals')

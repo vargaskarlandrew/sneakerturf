@@ -35,19 +35,19 @@ let preview = false,
 const owner = (path) => api('admin/' + path)
 const tabs = [
   'Overview',
-  ...(trial ? ['Test-lab'] : []),
-  'Homepage',
   'Reservations',
-  'Products',
-  'Inventory',
-  'Sales',
   'Orders',
+  'Inventory',
+  'Products',
+  'Sales',
+  'Homepage',
   'Customers',
   'Promotions',
   'Requests',
   'Reviews',
   'Settings',
   'Activity',
+  ...(trial ? ['Test-lab'] : []),
 ]
 const ref = (b) => 'ST-' + String(b.box_number).padStart(6, '0')
 const match = (...a) => a.join(' ').toLowerCase().includes(term.toLowerCase())
@@ -142,38 +142,65 @@ const sales = () =>
     s.sales.map((r) => [date(r.sold_at), e(r.model), e(r.size), r.quantity, e(r.channel), peso(r.unit_price)]),
   )
 function overview() {
-  const v = rows(),
-    o = s.orders
+  const held = s.orders.filter((o) => o.stock === 'held')
+  const pending = held.filter((o) => o.payment === 'Under Review')
+  const queue = [...pending, ...held.filter((o) => o.payment !== 'Under Review')].slice(0, 6)
   return (
+    '<div class="worklist"><div class="headrow"><h2>Open orders</h2><a href="#Reservations">Reservations (' +
+    held.length +
+    ')</a></div>' +
+    (queue.length
+      ? queue
+          .map(
+            (o) =>
+              '<button data-act="order" data-id="' +
+              o.id +
+              '"><b>' +
+              e(o.ref) +
+              '</b><span>' +
+              e(o.address.name) +
+              '</span><span>' +
+              php(o.total) +
+              '</span><strong>' +
+              e(o.payment === 'Under Review' ? 'Verify payment' : o.state) +
+              ' →</strong></button>',
+          )
+          .join('')
+      : '<p>No active reservations.</p>') +
+    '</div><h2>Sales & inventory</h2>' +
     metrics([
       ['Merchandise revenue', peso(s.totals.revenue)],
       ['Estimated gross profit', peso(s.totals.profit)],
       ['Pairs sold', s.totals.sold],
-      ['Web orders', o.length],
-      ['Unconfirmed', o.filter((x) => ['Pending', 'Awaiting Payment'].includes(x.state)).length],
-      [
-        'Verify payment',
-        o.filter((x) => ['Payment Submitted', 'Under Review'].includes(x.payment) && x.stock === 'held').length,
-      ],
-      ['Customers', s.customers.length],
       ['Available pairs', s.boxes.length],
-      ['Low stock sizes', v.filter((x) => x.quantity && x.quantity <= s.settings.threshold).length],
-      ['Sold out sizes', v.filter((x) => !x.quantity).length],
-      ['Unsent emails', s.unsent],
     ]) +
-    '<p class="quiet">All sales channels • excluding shipping, COD fees, voids and returns. Profit is before expenses.</p>' +
-    tally() +
-    '<h3>Best sellers</h3>' +
-    table(
-      ['Model', 'Units sold'],
-      s.inventory
-        .filter((x) => x.sold)
-        .sort((a, b) => b.sold - a.sold)
-        .slice(0, 6)
-        .map((x) => [e(x.title), x.sold]),
-    ) +
-    '<h3>Recent sales</h3>' +
-    sales()
+    '<div class="opsLinks"><a href="#Orders">Orders · ' +
+    s.orders.length +
+    '</a><a href="#Inventory">Low stock · ' +
+    rows().filter((v) => v.quantity && v.quantity <= s.settings.threshold).length +
+    '</a><a href="#Inventory">Sold out · ' +
+    rows().filter((v) => !v.quantity).length +
+    '</a><a href="#Customers">Customers · ' +
+    s.customers.length +
+    '</a><span>Unsent emails · ' +
+    s.unsent +
+    '</span></div>' +
+    '<small>Merchandise totals exclude shipping, COD fees and refunds. Profit is before expenses.</small>' +
+    (s.sales.length
+      ? '<div class="reports">' +
+        tally() +
+        '</div><h3>Recent sales</h3>' +
+        sales() +
+        '<h3>Best sellers</h3>' +
+        table(
+          ['Model', 'Units sold'],
+          s.inventory
+            .filter((x) => x.sold)
+            .sort((a, b) => b.sold - a.sold)
+            .slice(0, 6)
+            .map((x) => [e(x.title), x.sold]),
+        )
+      : '')
   )
 }
 function variantSelect(key) {
@@ -379,7 +406,7 @@ function render() {
     Sales: btn('manual', '+ Record sale', 'dark'),
   }
   $('#app').innerHTML =
-    `<aside>${logo}<small>${trial ? 'PRIVATE STAGING' : preview ? 'LOCAL PREVIEW · TEST STOCK' : 'STORE MANAGEMENT'}</small><div>${tabs.map((t) => `<a class="${t === tab ? 'selected' : ''}" href="#${t}">${t}</a>`).join('')}</div>${btn('logout', 'Sign out', 'link')}</aside>
+    `<aside>${logo}<small>${trial ? 'PRIVATE STAGING' : preview ? 'LOCAL PREVIEW · TEST STOCK' : 'STORE MANAGEMENT'}</small><div>${tabs.map((t) => `<a class="${t === tab ? 'selected' : ''}" href="#${t}">${t === 'Test-lab' ? 'Test lab' : t}</a>`).join('')}</div>${btn('logout', 'Sign out', 'link')}</aside>
  <section class="desk"><div class="headrow"><h1>${tab}</h1>${preview ? '<small>Test data only</small>' : ''}${btn('refresh', icon('refreshcw') + ' Refresh', 'outline')}</div>
  <div class="tools">${tools[tab] || ''}${['Products', 'Inventory', 'Customers', 'Orders', 'Reservations'].includes(tab) ? '<input id="find" placeholder="Search ' + tab.toLowerCase() + '" aria-label="Search" value="' + e(term) + '">' : ''}</div><div id="reviewAlerts" role="status"></div><div id="data"></div></section>`
   if ($('[name=queue]'))
@@ -736,9 +763,37 @@ function documentBody(o, packing = false) {
 }
 async function order(id) {
   const o = (opened = await api('orders/order', { id }))
+  const evidence = o.payments.find((x) => x.proof && x.status === 'Under Review')
+  const decisions =
+    '<div class="tools decisions">' +
+    Object.entries(o.choices)
+      .map(([id, label]) => btn('transition', e(label), id === 'approve' ? 'dark' : 'outline', id))
+      .join('') +
+    '</div>'
+  const review =
+    evidence && o.choices.approve
+      ? '<div class="proofReview"><a href="/media/' +
+        evidence.proof +
+        '" target="_blank" rel="noopener"><img src="/media/' +
+        evidence.proof +
+        '" alt="Open full payment proof"></a><div><h3>' +
+        e(o.method.type) +
+        ' · ' +
+        php(o.total) +
+        '</h3><p>' +
+        e(o.address.name) +
+        '</p><p>Reference · ' +
+        e(evidence.reference) +
+        '</p><small>' +
+        date(evidence.submitted) +
+        '</small>' +
+        decisions +
+        '</div></div>'
+      : ''
   panel(
     o.ref,
-    documentBody(o) +
+    review +
+      documentBody(o) +
       `<div class="tools">${btn('print', 'Print receipt', 'outline')}${btn('print', 'Packing slip', 'outline', 'pack')}</div>
  <h3>Reserved / assigned boxes</h3>${o.items.map((x) => ref(x) + ' · ' + e(x.location) + ' · US ' + e(x.size)).join('<br>')}
  ${o.expires ? '<p>Reservation until ' + date(o.expires) + '</p>' : ''}
@@ -765,9 +820,7 @@ async function order(id) {
    'No transactions yet.',
  )}
  <p>${o.events.map((x) => e(x.label)).join(' → ')}</p>
- <div class="tools">${Object.entries(o.choices)
-   .map(([id, label]) => btn('transition', e(label), 'outline', id))
-   .join('')}</div>`,
+ ${review ? '' : decisions}`,
     true,
   )
 }

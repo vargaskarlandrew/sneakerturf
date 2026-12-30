@@ -22,7 +22,7 @@ import {
   fileField,
   errorView,
 } from './shared.js'
-import { landing, budgets, inBudget } from './landing.js'
+import { caption, landing, budgets, inBudget } from './landing.js'
 const trial = document.body.classList.contains('trial')
 const run = (action, b) => api('store/' + action, b)
 const path = location.pathname
@@ -93,16 +93,14 @@ const browse =
   !!views[path] ||
   (path === '/' &&
     (location.hash === '#shop' ||
-      ['q', 'view', 'brand', 'size', 'budget', 'category', 'sort'].some((k) => params.has(k))))
+      ['availability', 'q', 'view', 'brand', 'size', 'budget', 'category', 'sort'].some((k) => params.has(k))))
 const collection = params.get('view') || views[path] || 'All pairs'
 const nav = () =>
   [
-    ['/', 'Home'],
     ['/shop', 'Shop'],
     ['/new-arrivals', 'New arrivals'],
     ['/brands', 'Brands'],
     ['/sale', 'Sale'],
-    ['/track', 'Track order'],
   ]
     .map(
       ([to, title]) => '<a href="' + to + '" ' + (to === path ? 'aria-current="page"' : '') + '>' + title + '</a>',
@@ -118,25 +116,14 @@ const matches = (p, q) =>
 const available = () => S.inventory.filter(stock)
 const recent = () => localList('turf.recent').map(P).filter(Boolean)
 const modes = ['All pairs', 'New arrivals', 'Best sellers', 'On sale', 'Recently viewed', 'Wishlist']
-function countdown() {
-  document.querySelectorAll('[data-until]').forEach((el) => {
-    const ms = Date.parse(el.getAttribute('data-until')) - Date.now()
-    if (ms <= 0) {
-      el.textContent = 'Ended'
-      return
-    }
-    const m = Math.ceil(ms / 60000)
-    el.textContent = Math.floor(m / 1440) + 'd ' + (Math.floor(m / 60) % 24) + 'h ' + (m % 60) + 'm'
-  })
-}
 function header() {
   const a = S.settings
   const notice = a.announcement
   return `${S.local || notice ? '<div class="notice">' + (S.local ? '<b>LOCAL PREVIEW</b>' : '') + e(notice ? a.announcement : '') + '</div>' : ''}
- <header class="wrap">${logo}<nav id="shopnav">${nav()}</nav>
- <div class="actions">${ctl('search', 'search', 'Search sneakers')}<a class="icon" href="/wishlist" aria-label="Wishlist">${icon('heart')}</a>
- <a class="icon account" href="/account" aria-label="Account">${icon('userround')}</a>
- <a class="icon" href="/bag" aria-label="Shopping bag">${icon('shoppingbag')}<sup id="count"></sup></a>${ctl('menu', 'menu', 'Menu')}</div></header>`
+ <header class="wrap">${ctl('menu', 'menu', 'Menu')}<nav id="shopnav">${nav()}</nav>${logo}
+ <div class="actions"><button type="button" data-act="search" aria-label="Search sneakers">${icon('search')}<span>Search</span></button>
+ <a class="account" href="/account">Account</a>
+ <a href="/bag" aria-label="Shopping bag" class="bagLink">${icon('shoppingbag')}<span>Bag</span><sup id="count"></sup></a></div></header>`
 }
 function footer() {
   const a = S.settings
@@ -147,7 +134,7 @@ function footer() {
   ]
     .map(([k, t]) => (a[k] ? external(a[k], t) : ''))
     .join('')}</div>
- <div><strong>Shop</strong><a href="/shop">All sneakers</a><a href="/request">Request a pair</a><a href="/account">My account</a><a href="/track">Track an order</a></div>
+ <div><strong>Shop</strong><a href="/shop">All sneakers</a><a href="/request">Request a pair</a><a href="/wishlist">Wishlist</a><a href="/shop?view=Recently+viewed">Recently viewed</a><a href="/shop?view=Best+sellers">Best sellers</a><a href="/account">My account</a><a href="/track">Track an order</a></div>
  <div><strong>Customer care</strong>${Object.entries(pages)
    .slice(0, 6)
    .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
@@ -161,20 +148,12 @@ function footer() {
 function card(p) {
   const s = stock(p),
     v = cheapest(p)
-  const tag = !s
-    ? 'Sold out'
-    : v.net < Math.round(v.price * 100)
-      ? 'On sale'
-      : s <= S.settings.threshold
-        ? s + ' left'
-        : p.featured
-          ? 'Featured'
-          : ''
-  return `<article class="pair"><a href="${href(p)}"><div class="photo">${photo(p.images[0], p.title)}${tag ? '<span class="flag">' + tag + '</span>' : ''}</div>
- <small class="sku">${e(p.brand)} · ${e(p.code)}</small><h3>${e(p.title)}</h3>${p.colorway && !p.title.includes(p.colorway) ? '<div class="tone">' + e(p.colorway) + '</div>' : ''}${price(v)}</a>
- <div class="chips">${sizes(variants(p).map((v) => v.size))
-   .map((x) => `<a href="${href(p)}?size=${encodeURIComponent(x)}">US ${e(x)}</a>`)
-   .join('')}</div>
+  const [model, tone] = caption(p)
+  const size = params.get('size')
+  const target =
+    href(p) + (size && variants(p).some((x) => x.size === size) ? '?size=' + encodeURIComponent(size) : '')
+  return `<article class="pair"><a href="${target}"><div class="photo">${photo(p.images[0], p.title)}</div>
+ <div class="nameLine"><h3>${e(model)}</h3></div>${tone ? '<span class="tone">' + e(tone) + '</span>' : ''}${price(v)}${s ? '' : '<span class="unavailable">Sold out</span>'}</a>
  ${heart(p)}${btn('quick', 'Quick view', 'quick', p.id)}</article>`
 }
 function heart(p) {
@@ -183,16 +162,43 @@ function heart(p) {
 function home() {
   const items = S.inventory
   const all = (a, label) => [['', label], ...a]
-  const filter = (key, label, arr) => select(key, label, all(arr, label), params.get(key), '')
+  const filter = (key, label, arr) => select(key, label, all(arr, 'Any'), params.get(key), '')
   const drops = S.offers.filter((p) => p.kind === 'Drop')
   const banners = S.offers.filter(
     (p) =>
       p.kind !== 'Drop' && (p.kind === 'Banner' || p.minimum || p.brand || p.product || p.kind === 'Shipping'),
   )
-  return `<section id="shop" class="wrap"><h1 class="collectionName">${e(collection)}</h1>
- <div class="jump">${modes.map((m) => `<a class="${m === collection ? 'active' : ''}" href="/shop?view=${encodeURIComponent(m)}#shop">${m}</a>`).join('')}</div>
- <form id="filters"><div id="brands">${['', ...uniq(items.map((p) => p.brand)).sort()].map((b) => btn('brand', e(b || 'All brands'), '', b)).join('')}</div>
- <div class="filterrow">${filter(
+  return `<section id="shop" class="wrap">
+ <div class="catalogBar"><div><h1>${e(params.get('q') ? 'Search results' : collection === 'All pairs' ? 'Shop' : collection)}</h1><span id="matched" aria-live="polite"></span></div>
+ <div class="sorting">${btn('filters', icon('slidershorizontal') + ' Filters', 'filterButton')}<label><span id="sortName">Sort by</span><select id="sortPick" aria-label="Sort by">${[
+   ['', 'Featured'],
+   ['new', 'Newest'],
+   ['sold', 'Popularity'],
+   ['low', 'Price, low to high'],
+   ['high', 'Price, high to low'],
+ ]
+   .map(
+     ([k, v]) =>
+       '<option value="' +
+       k +
+       '" ' +
+       (k ===
+       (params.get('sort') ??
+         (collection === 'New arrivals' ? 'new' : collection === 'Best sellers' ? 'sold' : ''))
+         ? 'selected'
+         : '') +
+       '>' +
+       v +
+       '</option>',
+   )
+   .join('')}</select>${icon('chevrondown')}</label></div></div>
+ <dialog id="filterDrawer" aria-labelledby="filterTitle"><div class="headrow"><h2 id="filterTitle">Filters</h2>${ctl('doneFilters', 'x', 'Close filters')}</div>
+ <form id="filters">${filter('brand', 'Brand', uniq(items.map((p) => p.brand)).sort())}
+ ${filter('availability', 'Availability', [
+   ['stock', 'In stock'],
+   ['out', 'Sold out'],
+ ])}
+ ${filter(
    'size',
    'Find my size',
    sizes(items.flatMap((p) => variants(p).map((v) => v.size))).map((x) => [x, 'US ' + x]),
@@ -205,35 +211,39 @@ function home() {
    ['6000', 'Up to ₱6,000'],
    ['more', 'Over ₱6,000'],
  ])}
- ${filter('category', 'Category', uniq(items.map((x) => x.category)))}${filter('sort', 'Featured', [
-   ['new', 'Newest'],
-   ['sold', 'Popularity'],
-   ['low', 'Price ↑'],
-   ['high', 'Price ↓'],
- ])}
- ${ctl('refresh', 'refreshcw', 'Refresh stock')}</div></form>
- <div class="headrow" id="resultbar"><span id="matched"></span><a class="link" href="/shop">Clear filters</a></div><div id="grid"></div></section>
- ${[...drops, ...banners].map((p) => `<section class="wrap drop">${p.image ? photo(p.image, '') : ''}<div><small>${p.kind === 'Drop' ? 'UPCOMING DROP' : 'STORE PROMO'}</small><h2>${e(p.title)}</h2>${p.kind === 'Percent' ? p.amount + '% off · ' : p.kind === 'Fixed' ? php(p.amount) + ' off · ' : p.kind === 'Shipping' ? 'Free shipping · ' : ''}${e(P(p.product)?.title || p.brand || '')} ${p.minimum ? 'Minimum ' + php(p.minimum) + ' · ' : ''}${date(p.kind === 'Drop' ? p.starts : p.ends)} <b data-until="${p.kind === 'Drop' ? p.starts : p.ends}"></b></div></section>`).join('')}`
+ ${filter('category', 'Category', uniq(items.map((x) => x.category)))}<div class="tools">${btn('doneFilters', 'Show results', 'dark')}${btn('clearFilters', 'Clear all', 'link')}</div></form></dialog>
+ <div id="selection"></div><div id="grid"></div></section>
+ ${[...drops, ...banners].map((p) => `<section class="wrap drop">${p.image ? photo(p.image, '') : ''}<div><small>${p.kind === 'Drop' ? 'UPCOMING DROP' : 'STORE PROMO'}</small><h2>${e(p.title)}</h2>${p.kind === 'Percent' ? p.amount + '% off · ' : p.kind === 'Fixed' ? php(p.amount) + ' off · ' : p.kind === 'Shipping' ? 'Free shipping · ' : ''}${e(P(p.product)?.title || p.brand || '')} ${p.minimum ? 'Minimum ' + php(p.minimum) + ' · ' : ''}${p.kind === 'Drop' ? 'Starts ' + date(p.starts) : p.ends ? 'Ends ' + date(p.ends) : ''}</div></section>`).join('')}`
 }
 function grid() {
   const form = $('#filters')
   if (!form) return
-  const { size, budget, sort, category } = vals(form),
-    brand = params.get('brand'),
+  const { size, budget, category, brand, availability } = vals(form)
+  const sort = $('#sortPick').value,
     q = params.get('q') || ''
-  document
-    .querySelectorAll('#brands button')
-    .forEach((el) => el.setAttribute('aria-pressed', String(el.getAttribute('data-id') === (brand || ''))))
-  const mode = sort || (collection === 'Best sellers' ? 'sold' : collection === 'New arrivals' ? 'new' : '')
+  $('#sortName').textContent =
+    { low: 'Price ↑', high: 'Price ↓', sold: 'Popular', new: 'Newest' }[sort] || 'Sort by'
+  const active = Array.from(form.querySelectorAll('select')).filter((el) => el.value)
+  $('#selection').innerHTML =
+    (q ? btn('unfilter', e(q) + icon('x'), 'clearOne', 'q') : '') +
+    active.map((el) => btn('unfilter', e(el.selectedOptions[0].text) + icon('x'), 'clearOne', el.name)).join('')
+  const mode = sort
   let pool = (collection === 'Recently viewed' ? recent() : S.inventory).filter((p) => {
     if (
+      (availability === 'stock' && !stock(p)) ||
+      (availability === 'out' && stock(p)) ||
       (collection === 'Wishlist' && !S.saved.includes(p.id)) ||
       (collection === 'Best sellers' && !p.sold) ||
       (collection === 'On sale' && !p.variants.some((v) => v.net < Math.round(v.price * 100)))
     )
       return false
     if (!matches(p, q) || (category && category !== p.category) || (brand && brand !== p.brand)) return false
-    return (!size && !budget) || variants(p).some((v) => (!size || size === v.size) && inBudget(budget, v.net))
+    return (
+      (!size && !budget) ||
+      (availability === 'out' && !size ? p.variants : variants(p)).some(
+        (v) => (!size || size === v.size) && inBudget(budget, v.net),
+      )
+    )
   })
   pool.sort((a, b) =>
     mode === 'sold'
@@ -246,7 +256,8 @@ function grid() {
             ? 0
             : Number(!!stock(b)) - Number(!!stock(a)),
   )
-  $('#matched').textContent = pool.length + ' styles' + (q ? ' matching “' + q + '”' : '')
+  $('#matched').textContent = pool.length + (pool.length === 1 ? ' style' : ' styles')
+  $('#filters [data-act=doneFilters]').textContent = 'Show ' + $('#matched').textContent
   $('#grid').innerHTML = list(
     pool.map(card),
     'No matches. Try another size or <a class="link" href="/request">request a pair</a>.',
@@ -271,29 +282,30 @@ function product(p) {
  )}</div>
  <div class="thumbs">${p.images.length > 1 ? p.images.map((s, i) => btn('slide', photo(s, 'Photo ' + (i + 1)), '', i)).join('') : ''}</div></div>
  <div class="detailcopy"><div class="headrow"><span class="eyebrow">${e(p.brand)} / ${e(p.code)}</span>${heart(p)}${ctl('share', 'share2', 'Share this pair')}</div>
- <h1>${e(p.title)}</h1><p>${e(p.colorway)}</p><div id="retail">${price(V(selected) || cheapest(p))}</div>
+ <h1>${e(caption(p)[0])}</h1><p class="variantName">${e(caption(p)[1])}</p><div id="retail">${price(V(selected) || cheapest(p))}</div>
  <div class="headrow"><strong>Select US size</strong><a class="link" href="/info/size">Size guide</a></div>
  <div class="choose">${[...p.variants]
    .sort((a, b) => parseFloat(a.size) - parseFloat(b.size))
    .map(
      (v) =>
-       `<button data-act="size" data-id="${v.id}" aria-pressed="${v.id === selected}" ${!v.quantity ? 'disabled' : ''}>${e(v.size)}${p.variants.filter((x) => x.size === v.size).length > 1 ? '<small>' + php(v.net) + '</small>' : ''}<small>${v.quantity ? v.quantity + ' left' : 'Sold out'}</small></button>`,
+       `<button data-act="size" data-id="${v.id}" aria-pressed="${v.id === selected}" ${!v.quantity ? 'disabled' : ''}>${e(v.size)}${p.variants.filter((x) => x.size === v.size).length > 1 ? '<small>' + php(v.net) + '</small>' : ''}${!v.quantity ? '<small>Sold out</small>' : ''}</button>`,
    )
    .join('')}</div>
  <small>W = women’s sizing</small>
- <div class="buy">${stock(p) ? btn('add', 'Add to bag ' + icon('shoppingbag'), 'dark') + btn('buy', 'Buy now', 'cta') : '<strong>Sold out</strong>'}</div>
- <div class="tools">${btn('inquire', icon('instagram') + ' Inquire on Instagram', 'link')}${btn('restock', icon('bell') + ' Restock alert', 'link')}</div>
+ <div class="buy">${stock(p) ? btn('add', 'Add to bag', 'dark') + btn('buy', 'Buy now', 'cta') : '<strong>Sold out</strong>'}</div>
+ <details><summary>Product details</summary>
  <p class="prose">${e(p.description)}</p>
- ${p.condition ? '<p>Condition · ' + e(p.condition) + '</p>' : ''}
- <p class="quiet">${e(p.authenticity)} <a href="/info/authenticity">Authenticity policy ↗</a></p>
- <p>${icon('truck')} <a href="/info/shipping">Delivery & pickup</a> · <a href="/info/returns">Returns</a></p></div></div>
- <div class="reviews"><h2>Customer reviews</h2>${list(
-   p.reviews.map((r) => '<p>' + '★'.repeat(r.rating) + ' · ' + e(r.body) + '</p>'),
+ <p>${e(p.brand)} · ${e(p.code)} ${e(p.condition)}</p>
+ <p class="quiet">${e(p.authenticity)} <a href="/info/authenticity">Authenticity policy</a></p>
+ <div class="tools">${btn('inquire', 'Inquire on Instagram', 'link')}${btn('restock', 'Restock alert', 'link')}</div></details>
+ <details><summary>Delivery &amp; returns</summary><p>Choose a delivery option at checkout to see the cost.</p><p><a href="/info/shipping">Delivery & pickup</a> · <a href="/info/returns">Returns</a></p></details>
+ <details class="reviews"><summary>Reviews${p.reviews.length ? ' (' + p.reviews.length + ')' : ''}</summary>${list(
+   p.reviews.map((r) => '<p>' + r.rating + '/5' + ' · ' + e(r.body) + '</p>'),
    'No published reviews yet.',
- )}${btn('review', 'Write a review', 'outline')}</div>
- <h2>More pairs to explore</h2><div class="related">${related.map(card).join('')}</div></section>`
+ )}${btn('review', 'Write a review', 'outline')}</details></div></div>
+ <h2>Related sneakers</h2><div class="related">${related.map(card).join('')}</div></section>`
 }
-function totals(q) {
+function totals(q, quoted = true) {
   return `<div class="totals">${[
     ['Subtotal', q.subtotal],
     ['Promotion', -q.promo],
@@ -302,13 +314,15 @@ function totals(q) {
     ...(q.service ? [['COD fee', q.service]] : []),
     ['Total', q.total],
   ]
-    .filter(([k]) => k !== 'Voucher' || q.voucher !== null)
-    .map(([k, v]) => '<div><span>' + k + '</span><b>' + php(v) + '</b></div>')
+    .filter(([k]) => (k !== 'Voucher' || q.voucher > 0) && (k !== 'Promotion' || q.promo > 0))
+    .map(
+      ([k, v]) => '<div><span>' + k + '</span><b>' + (k === 'Shipping' && !quoted ? '—' : php(v)) + '</b></div>',
+    )
     .join('')}</div>`
 }
 const addrFields = (
   a = {},
-) => `<div class="fields">${f('name', 'Full name', a.name || S.me?.name)}${f('mobile', 'Mobile number', a.mobile, 'tel')}${f('email', 'Email', a.email || S.me?.email, 'email')}${f('street', 'House number and street', a.street)}${f('barangay', 'Barangay', a.barangay)}${f('city', 'City / municipality', a.city)}${f('province', 'Province / Metro Manila', a.province)}
+) => `<div class="fields">${f('name', 'Full name', a.name || S.me?.name)}${f('mobile', 'Mobile number', a.mobile, 'tel')}${f('email', 'Email', a.email || S.me?.email, 'email')}</div><h3>Delivery address</h3><div class="fields">${f('street', 'House number and street', a.street)}${f('barangay', 'Barangay', a.barangay)}${f('city', 'City / municipality', a.city)}${f('province', 'Province / Metro Manila', a.province)}
 ${select('region', 'Region', [['', 'Select region'], 'NCR', 'CAR', 'I', 'II', 'III', 'IV-A', 'MIMAROPA', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'BARMM', 'NIR'], a.region)}
 ${f('postal', 'Postal code', a.postal, 'text', 'inputmode="numeric" pattern="[0-9]{4}" required')}</div>${f('instructions', 'Delivery instructions (optional)', a.instructions, 'textarea', '')}`
 function bag() {
@@ -320,7 +334,7 @@ function bag() {
   if (!S.items.length)
     return '<section class="paper"><h1>Your bag is empty</h1><a class="cta" href="/shop">Explore sneakers</a></section>'
   const checking = path === '/checkout'
-  return `<section class="wrap page"><h1>${checking ? 'Checkout' : 'Your bag'}</h1><div class="checkout"><div>
+  return `<section class="wrap page"><h1>${checking ? 'Checkout' : 'Your bag'}</h1><div class="checkout ${checking ? 'placing' : ''}"><div>
  ${S.items
    .map(({ variant, qty }) => {
      const v = V(variant),
@@ -345,7 +359,7 @@ function bag() {
  ${checking ? '<a class="link" href="/bag">Edit bag</a>' : '<a class="link" href="/shop">Continue shopping</a>'}
  <form id="delivery">${
    checking
-     ? '<h2>Contact & delivery</h2>' +
+     ? '<h2>Contact details</h2>' +
        (S.me
          ? '<div id="savedAddresses"></div>'
          : '<p>Guest checkout · <a class="link" href="/account">Sign in</a></p>') +
@@ -361,7 +375,7 @@ function bag() {
        f('city', 'City (same-day options)', '', 'text', '')
  }
  <div id="methods"></div><div id="payments"></div></form></div>
- <aside class="cardbox"><h2>Order summary</h2><form id="voucher">${f('code', 'Voucher code', voucher, 'text', '')}${submit('Apply code')}</form><div id="quote"></div><div id="proceed"></div></aside></div></section>`
+ <aside class="cardbox"><h2>Order summary</h2><details ${voucher ? 'open' : ''}><summary>Have a voucher?</summary><form id="voucher">${f('code', 'Voucher code', voucher, 'text', '')}${submit('Apply code')}</form></details><div id="quote"></div><div id="proceed"></div></aside></div></section>`
 }
 let version = 0
 async function calculate() {
@@ -391,7 +405,8 @@ async function calculate() {
         ? select('payment', 'Payment method', [['', 'Select payment'], ...r.payments], b.payment)
         : ''
     $('#quote').innerHTML =
-      totals(r) + (delivery ? '' : '<small>Shipping is calculated when a delivery method is selected.</small>')
+      totals(r, !!delivery) +
+      (delivery ? '' : '<small>Shipping is calculated when a delivery method is selected.</small>')
     $('#proceed').innerHTML = !S.settings.open
       ? 'Checkout is paused. Please contact us.'
       : path === '/bag'
@@ -476,7 +491,7 @@ const actions = {
   menu: () =>
     panel(
       'Explore',
-      `<div class="flow">${nav()}<a href="/account">My account</a>${modes
+      `<div class="flow">${nav()}<a href="/track">Track order</a><a href="/account">My account</a>${modes
         .filter((m) => !['New arrivals', 'On sale', 'All pairs'].includes(m))
         .map((m) => '<a href="/shop?view=' + encodeURIComponent(m) + '#shop">' + m + '</a>')
         .join('')}<a href="/request">Request a pair</a><a href="/info/order">How to order</a></div>`,
@@ -505,10 +520,17 @@ const actions = {
     input.oninput()
     input.focus()
   },
-  brand: (id) => {
-    params.set('brand', id)
-    grid()
-    history.replaceState(null, '', (views[path] ? path : '/shop') + '?' + params + '#shop')
+  filters: () => $('#filterDrawer').showModal(),
+  doneFilters: () => $('#filterDrawer').close(),
+  clearFilters: () => {
+    for (const el of $('#filters').querySelectorAll('select')) el.value = ''
+    $('#filters').dispatchEvent(new window.Event('change'))
+  },
+  unfilter: (name) => {
+    if (name === 'q')
+      return location.assign(path + '?' + new URLSearchParams([...params].filter(([k]) => k !== 'q')))
+    $('#filters').elements.namedItem(name).value = ''
+    $('#filters').dispatchEvent(new window.Event('change'))
   },
   wish: async (id) => {
     Object.assign(S, await run('wish', { id, remove: S.saved.includes(id) }))
@@ -662,14 +684,17 @@ async function init(next) {
   $('#app').innerHTML = header() + content + footer()
   count()
   grid()
-  countdown()
   if ($('#filters'))
-    $('#filters').onchange = () => {
-      for (const [k, v] of Object.entries(vals($('#filters')))) params.set(k, String(v))
+    $('#sortPick').onchange = $('#filters').onchange = () => {
+      for (const [k, v] of Object.entries(vals($('#filters')))) v ? params.set(k, String(v)) : params.delete(k)
+      params.set('sort', $('#sortPick').value)
       history.replaceState(null, '', (views[path] ? path : '/shop') + '?' + params + '#shop')
       grid()
     }
-  if (!next && location.hash === '#faq') $('#faq')?.scrollIntoView()
+  if (!next && location.hash === '#faq' && $('#faq')) {
+    $('#faq').open = true
+    $('#faq').scrollIntoView()
+  }
   if (!next && location.hash === '#shop') $('#shop')?.scrollIntoView()
   if ($('#savedAddresses')) {
     const addresses = await api('account/addresses')
@@ -711,7 +736,6 @@ async function extraPage() {
   return paper('Pair not found', '<p>This page is unavailable.</p><a class="cta" href="/">Explore sneakers</a>')
 }
 bind(actions, forms)
-setInterval(countdown, 15000)
 init().catch(errorView)
 let syncing = false
 async function sync() {
@@ -720,13 +744,14 @@ async function sync() {
     (!prod && path !== '/' && !browse && path !== '/brands') ||
     document.hidden ||
     syncing ||
+    $('#filterDrawer')?.open ||
     $('#panel').open
   )
     return
   syncing = true
   try {
     const next = await run('catalog', { revision: S.revision })
-    if (!next.inventory || $('#panel').open) return
+    if (!next.inventory || $('#panel').open || $('#filterDrawer')?.open) return
     const chosen = selected
     const y = window.scrollY
     await init(next)
@@ -865,15 +890,16 @@ async function tracking() {
   return paper(
     o.ref,
     `
-    <h2>${e(o.state)}</h2>
-    ${o.expires && o.payable ? '<div class="hold"><strong>Your sneakers are reserved for</strong><b id="holdClock" role="timer">--:--</b><span id="clockNote" role="status"></span></div>' : ''}
+    <div class="orderLayout"><div class="orderState"><h2>${e(o.state)}</h2>
+    ${o.expires && o.payable ? '<div class="hold"><strong>Time to submit proof</strong><b id="holdClock" role="timer">--:--</b><span id="clockNote" role="status"></span></div>' : ''}
     ${message ? '<p class="hold prose">' + e(message) + '</p>' : ''}
     ${o.reason ? '<p><strong>Store note</strong> · ' + e(o.reason) + '</p>' : ''}
     <h3>${e(m.type)} · ${e(o.payment)}</h3>
     <strong>${o.payable || (o.payment === 'Unpaid' && o.expires) ? 'Amount due' : 'Order total'} · ${php(o.total)}</strong>
-    <p>Save this private link to check your order. ${btn('trackCopy', 'Copy tracking link', 'link')}</p>
+    <p>Keep this link private. ${btn('trackCopy', 'Copy tracking link', 'link')}</p>
     ${[...groups.values()].map((x) => '<div class="item">' + photo(x.image, x.title) + '<div>' + e(x.title) + '<span class="pairSize">US ' + e(x.size) + ' · Qty ' + x.qty + ' · ' + php(x.sum) + '</span></div></div>').join('')}
     <p>${e(o.delivery)} · ${e(o.courier)} ${e(o.waybill)}<br>${e(o.instructions)}</p>
+    </div><div class="paymentSide">
     ${
       o.payable
         ? `<div id="paymentDirections"><p class="prose">${e(m.instructions)}</p><strong>${e(m.account)}</strong>${m.qr ? '<div id="merchantQR">Loading merchant QR…</div>' : ''}
@@ -888,7 +914,7 @@ async function tracking() {
     }
     ${o.state === 'Expired' ? btn('again', 'Buy Again', 'dark') + (o.helpRequested ? '<p>' + (o.resolved ? 'Assistance reviewed. Please contact the store.' : 'Your request is with the team.') + '</p>' : '<form id="lateHelp"><h3>Already transferred money?</h3><p>Do not send more money. The team will check your transfer. This does not reserve stock.</p>' + f('message', 'Reference and transfer time only. Never send a PIN.', '', 'textarea', 'required maxlength="500"') + submit('Request payment assistance') + '</form>') : ''}
     ${totals({ ...o, promo: o.discount, voucher: null })}
-    <h3>Order history</h3><ol class="timeline">${o.events.map((t) => '<li>' + e(t.label) + '<small>' + date(t.at) + '</small></li>').join('')}</ol>
+    </div></div><h3>Order history</h3><ol class="timeline">${o.events.map((t) => '<li>' + e(t.label) + '<small>' + date(t.at) + '</small></li>').join('')}</ol>
     ${btn('refresh', 'Refresh status', 'outline')} <a class="link" href="/info/contact">Contact us</a>`,
   )
 }
