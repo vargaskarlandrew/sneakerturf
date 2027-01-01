@@ -138,25 +138,29 @@ function header() {
  <a href="/bag" aria-label="Shopping bag" class="bagLink">${icon('shoppingbag')}<span>Bag</span><sup id="count"></sup></a></div></header>`
 }
 function footer() {
-  const a = S.settings
-  return `<footer class="wrap"><div>${logo}<p>${e(a.address)}</p><p>${e(a.contact)}</p>${[
-    ['instagram', 'Instagram'],
-    ['facebook', 'Facebook'],
-    ['messenger', 'Messenger'],
-  ]
-    .map(([k, t]) => (a[k] ? external(a[k], t) : ''))
-    .join('')}</div>
- <div><strong>Shop</strong><a href="/shop">All sneakers</a><a href="/request">Request a pair</a><a href="/wishlist">Wishlist</a><a href="/shop?view=Recently+viewed">Recently viewed</a><a href="/shop?view=Best+sellers">Best sellers</a><a href="/account">My account</a>${S.manualCheckout ? '<a href="/track">Track an order</a>' : ''}</div>
- <div><strong>Customer care</strong>${Object.entries(pages)
-   .slice(0, 6)
-   .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
-   .join('')}</div>
- <div><strong>Store information</strong><a href="/warehouse">Warehouse map</a><a href="/admin">Owner sign in</a>${Object.entries(
-   pages,
- )
-   .slice(6)
-   .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
-   .join('')}</div></footer>`
+  const arrow = icon('arrowupright')
+  return `<footer id="footer" class="wrap">
+    <div>${logo}<p>${e(S.settings.address || 'Dasmariñas City, Cavite')}</p>
+      ${external(ig(), 'Instagram ' + arrow)}
+      <a href="/warehouse">Warehouse location ${arrow}</a>
+    </div>
+    <div><strong>Shop</strong>
+      <a href="/shop">All sneakers</a>
+      <a href="/request">Request a pair</a>
+      <a href="/wishlist">Wishlist</a>
+      ${S.manualCheckout ? '<a href="/track">Track an order</a>' : ''}
+    </div>
+    <div><strong>Customer care</strong>
+      ${S.manualCheckout ? '<a href="/info/order">How to order</a><a href="/info/faq">FAQs</a><a href="/info/payment">Payment methods</a><a href="/info/shipping">Shipping &amp; delivery</a>' : '<a href="/info/order">How to order &amp; FAQs</a>'}
+      <a href="/info/returns">Returns &amp; exchanges</a>
+      <a href="/info/authenticity">${pages.authenticity}</a>
+      <a href="/info/about">About us</a>
+    </div>
+    <div class="footerLegal"><span>© ${new Date().getFullYear()} Sneaker Turf PH</span>
+      <a href="/info/privacy">Privacy policy</a>
+      <a href="/info/terms">Terms &amp; conditions</a>
+    </div>
+  </footer>`
 }
 
 function card(p) {
@@ -304,8 +308,8 @@ function grid() {
   )
 }
 // Open the store profile directly. No order data or customer information goes into the URL.
-function instagramOrder() {
-  return `<a class="dark instagramOrder" href="${e(ig())}" target="_blank" rel="noopener noreferrer">Order on Instagram ${icon('arrowupright')}</a>`
+function instagramOrder(label = 'Order on Instagram') {
+  return `<a class="dark instagramOrder" href="${e(ig())}" target="_blank" rel="noopener noreferrer">${e(label)} ${icon('arrowupright')}</a>`
 }
 function purchaseButtons(p) {
   if (!stock(p)) return '<strong>Sold out</strong>'
@@ -392,7 +396,7 @@ function product(p) {
  <details><summary>Product details</summary>
  <p class="prose">${e(p.description)}</p>
  <p>${e(p.brand)} · ${e(p.code)} ${e(p.condition)}</p>
- <p class="quiet">${e(p.authenticity)} <a href="/info/authenticity">Authenticity policy</a></p>
+ <p class="quiet">${e(p.authenticity)} <a href="/info/authenticity">${pages.authenticity}</a></p>
  <div class="tools">${S.manualCheckout || !stock(p) ? btn('inquire', 'Inquire on Instagram', 'link') : ''}${btn('restock', 'Restock alert', 'link')}</div></details>
  <details><summary>Delivery &amp; returns</summary><p>${S.manualCheckout ? 'Choose a delivery option at checkout to see the cost.' : 'Message us on Instagram to confirm shipping or pickup.'}</p><p><a href="/info/shipping">Delivery & pickup</a> · <a href="/info/returns">Returns</a></p></details>
  <details class="reviews"><summary>Reviews${p.reviews.length ? ' (' + p.reviews.length + ')' : ''}</summary>${list(
@@ -739,7 +743,7 @@ const pages = {
   returns: 'Returns & exchanges',
   privacy: 'Privacy policy',
   terms: 'Terms & conditions',
-  authenticity: 'Authenticity policy',
+  authenticity: document.body.dataset.checkout === 'manual' ? 'Authenticity policy' : 'Authenticity guarantee',
   size: 'Size guide',
 }
 async function init(next) {
@@ -803,7 +807,7 @@ async function init(next) {
     $('#faq').open = true
     $('#faq').scrollIntoView()
   }
-  if (!next && location.hash === '#shop') $('#shop')?.scrollIntoView()
+  if (!next && ['#shop', '#footer'].includes(location.hash)) $(location.hash)?.scrollIntoView()
   if ($('#savedAddresses')) {
     const addresses = await api('account/addresses')
     if (addresses.length) {
@@ -1225,6 +1229,116 @@ Object.assign(forms, {
   address: (b) => updateAccount('save', b),
   profile: (b) => updateAccount('name', b),
 })
+function orderGuide(key) {
+  const topics = [
+    [
+      'account',
+      'Do I need a store account?',
+      'No. You can browse as a guest and order through Instagram. A store account lets you use your bag and wishlist across devices.',
+    ],
+    [
+      'stock',
+      'Does my bag reserve a pair?',
+      'No. Sizes can sell out while you browse. Wait for our team to confirm availability in your chat.',
+    ],
+    [
+      'payment',
+      'How do I pay?',
+      'We’ll confirm the price, delivery fee and payment instructions in the same conversation. Check that you’re messaging our official account before sending money. We don’t collect payments on this site.',
+    ],
+    [
+      'shipping',
+      'Can I get delivery or pick up my pair?',
+      'Send your city or municipality for a delivery estimate. For pickup in Dasmariñas, confirm the time and meeting point with us before visiting. <a class="link" href="/warehouse">View warehouse location</a>',
+    ],
+    [
+      'support',
+      'How do I follow up or request a return?',
+      'Reply in the same Instagram conversation so we can find your order. For problems with a pair, see <a class="link" href="/info/returns">returns &amp; exchanges</a>.',
+    ],
+  ]
+  return paper(
+    'How to order & FAQs',
+    `<div class="storeGuide">
+    <ol>
+      <li>Choose your US size and tap <strong>Copy pair details</strong>. For multiple pairs, add them to your bag and tap <strong>Copy bag details</strong>.</li>
+      <li>Tap <strong>Order on Instagram</strong>. Paste the details into a direct message and send it to us.</li>
+      <li>Wait for us to confirm stock, your total and delivery or pickup details before paying.</li>
+    </ol>
+    ${instagramOrder()}
+    <h2>Frequently asked questions</h2>
+    ${topics.map(([id, question, answer]) => `<details${id === key ? ' open' : ''}><summary>${question}</summary><p>${answer}</p></details>`).join('')}
+  </div>`,
+  )
+}
+
+const instagramPolicies = {
+  returns: [
+    [
+      'Wrong pair or a defect?',
+      'Reply in your original Instagram conversation with the model, size and what went wrong. Photos of the pair, box label and proof of purchase can help us check the issue. Keep personal and payment details out of photos.',
+    ],
+    [
+      'If the fit isn’t right',
+      'If you received the size you ordered and want to change it, keep the pair unworn and save the packaging. Message us to check exchange options and available sizes.',
+    ],
+    [
+      'Before sending a pair back',
+      'Confirm the return address, shipping arrangements and any costs with us first. For a faulty or misdescribed pair, we’ll discuss the remedies that apply, including repair, replacement or refund. Your rights under Philippine consumer law remain in place.',
+    ],
+  ],
+  authenticity: [
+    [
+      'Our promise',
+      'Sneaker Turf PH sells original, authentic sneakers. Check the model, colorway, SKU and listed condition on the product page before ordering.',
+    ],
+    [
+      'Before you buy',
+      'Send us the product link or SKU on Instagram. Ask about the box label, materials or any detail you’d like to see up close.',
+    ],
+    [
+      'If you have a concern',
+      'Reply in your original conversation and tell us what looks different. Include photos of the shoes and labels if available. We’ll review the concern with you. See our <a class="link" href="/info/returns">returns &amp; exchanges</a> policy for next steps.',
+    ],
+  ],
+  terms: [
+    [
+      'Ordering on Instagram',
+      'The catalog shows prices in Philippine pesos. Adding a pair to your bag, copying its details or requesting a pair doesn’t place an order or reserve stock. Orders are arranged directly with Sneaker Turf PH on Instagram.',
+    ],
+    [
+      'Confirming your order',
+      'Check the model, US size, quantity, final price and delivery or pickup arrangements with us in the chat. Stock and prices can change before confirmation. Wait for our payment instructions before sending money.',
+    ],
+    [
+      'Changes and cancellations',
+      'If you need to change or cancel an order, reply in the same chat as soon as possible. We’ll check what can still be changed based on the order’s status. For issues after delivery, see <a class="link" href="/info/returns">returns &amp; exchanges</a>.',
+    ],
+  ],
+  privacy: [
+    [
+      'Browsing and saved items',
+      'Sneaker Turf PH uses a session cookie to remember your bag, wishlist and sign-in. The guest cookie lasts up to 90 days. Your browser also stores recently viewed and featured pairs. You can clear these in your browser settings.',
+    ],
+    [
+      'Optional features',
+      'If you create an account, we use your email to verify access and save details you provide, such as your name and addresses. We use your email for restock alerts you request. Pair requests include your contact details, shoe preferences, budget and any image you attach.',
+    ],
+    [
+      'Instagram orders',
+      'Copying pair details puts them on your clipboard. You choose what to send in your DM. We use the contact, payment confirmation and delivery details you share to handle your order and provide support. Instagram handles messages under its own privacy policy.',
+    ],
+    [
+      'Who receives information',
+      'Hosting and email providers help us run the site and send requested messages. We share delivery details with the courier when arranging shipping. Opening the warehouse map connects to OpenStreetMap, and following the directions link opens Google Maps.',
+    ],
+    [
+      'Storage and your choices',
+      'Guest bags without orders are eligible for cleanup after 91 days of inactivity. Account and purchase records are separate. To ask how long we keep a record, request access, correct details or request deletion, message us on Instagram. We may need to verify your identity or keep records required by law. Never send a password or one-time code.',
+    ],
+  ],
+}
+
 function information() {
   if (path === '/request')
     return paper(
@@ -1242,16 +1356,18 @@ function information() {
   const key = path.slice(6)
   if (!Object.hasOwn(pages, key)) return paper('Page not found', '<a href="/">Back to shop</a>')
   const a = S.settings
-  const dmInfo = {
-    order:
-      'Select your size and copy the pair details. For multiple pairs, add them to your bag and copy the bag details. Choose Order on Instagram and paste the details into a DM. We’ll confirm stock, delivery and payment there.',
-    payment:
-      'Message us on Instagram to confirm availability, your total and payment instructions before sending money.',
-    shipping: 'Send your city or municipality by Instagram DM for delivery fees and pickup options.',
-    faq: 'Does my bag reserve a pair?\nNo. Please message us to confirm availability.\n\nHow do I follow up?\nContinue the conversation on Instagram so we can check your order.',
+  if (!S.manualCheckout) {
+    if (['order', 'faq', 'payment', 'shipping'].includes(key)) return orderGuide(key)
+    if (Object.hasOwn(instagramPolicies, key)) {
+      const content = a.pages[key]
+        ? '<p class="prose">' + e(a.pages[key]) + '</p>'
+        : instagramPolicies[key].map(([heading, body]) => `<h2>${heading}</h2><p>${body}</p>`).join('')
+      return paper(
+        pages[key],
+        '<div class="storeGuide">' + content + instagramOrder('Message us on Instagram') + '</div>',
+      )
+    }
   }
-  if (!S.manualCheckout && Object.hasOwn(dmInfo, key))
-    return paper(pages[key], '<p class="prose">' + e(dmInfo[key]) + '</p>' + instagramOrder())
   const defaults = {
     about:
       'Sneaker Turf PH is a sneaker retailer based in Dasmariñas City, Cavite. Browse the available styles and sizes, or send a request for a pair you can’t find.',

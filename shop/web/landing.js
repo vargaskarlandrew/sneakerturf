@@ -58,7 +58,11 @@ const instagramFaq = [
   ['How do I pay?', 'Our team will confirm the total and payment instructions in your Instagram conversation.'],
   ['Is pickup available?', 'Ask us on Instagram about pickup or send your city for a delivery estimate.'],
   ['How can I follow up?', 'Reply in your Instagram conversation so we can check your order.'],
-  ...checkoutFaq.slice(6, 8),
+  checkoutFaq[6],
+  [
+    'Can I return or exchange a pair?',
+    'Reply in your original Instagram conversation with the pair, size and issue. Check our returns policy before sending anything back.',
+  ],
 ]
 export const faq = globalThis.document?.body?.dataset.checkout === 'manual' ? checkoutFaq : instagramFaq
 export const benefits = [

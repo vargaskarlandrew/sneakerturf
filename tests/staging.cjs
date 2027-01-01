@@ -109,6 +109,15 @@ async function start(browser) {
     await p.waitForURL('**/info/order')
     await p.waitForSelector('.instagramOrder')
     assert.equal(await p.locator('form#track').count(), 0)
+    assert.equal(await p.locator('footer a[href="/admin"], footer a[href="/account"]').count(), 0)
+    await p.click('.storeGuide summary:has-text("How do I pay?")')
+    await p.waitForSelector('.storeGuide details[open] p')
+    for (const key of ['returns', 'authenticity', 'privacy', 'terms']) {
+      await p.click('footer a[href="/info/' + key + '"]')
+      await p.waitForURL('**/info/' + key)
+      await p.waitForSelector('.storeGuide .instagramOrder')
+      assert.doesNotMatch(await p.innerText('.storeGuide'), /pending owner confirmation/i)
+    }
     // Check the legacy handoff without requesting a real order.
     const token = 'a'.repeat(64)
     await p.addInitScript((key) => {
