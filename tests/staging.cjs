@@ -187,14 +187,17 @@ async function exercise(p, owner, lab, cat) {
   await owner.click('#homepage [type=submit]')
   await owner.waitForSelector('#toast:has-text("Saved")')
   await p.goto('/')
-  await ready(p, '.cover h1:has-text("Adizero Evo SL")')
-  assert.equal(await p.locator('.split .campaignPhoto').count(), 2)
+  await ready(p, '.split #collectionName')
+  const model = await p.textContent('#collectionName')
+  assert.notEqual(model, 'Preview only')
+  const targets = await p.locator('.split .campaignPhoto').evaluateAll((links) => links.map((a) => a.pathname))
+  assert.equal(new Set(targets).size, 2)
   await p.click('.collectionTitle a')
   await ready(p, '#grid article')
-  assert.equal(
-    await p.locator('#grid article').count(),
-    cat.inventory.filter((x) => /Adizero Evo SL/i.test(x.title) && x.variants.some((y) => y.quantity)).length,
-  )
+  assert.equal(new URL(p.url()).searchParams.get('q'), model)
+  assert.equal(new URL(p.url()).searchParams.get('availability'), 'stock')
+  const results = await p.locator('#grid article > a').evaluateAll((links) => links.map((a) => a.pathname))
+  assert(targets.every((path) => results.includes(path)))
   assert.equal(await p.locator('.notice').count(), 0)
   assert.equal((await summary(owner)).settings.homepage.headline, 'Preview only')
   console.log('Editor preview and expired hero/announcement passed')

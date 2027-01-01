@@ -55,6 +55,17 @@ const remember = (k, l) => {
     localStorage.setItem(k, JSON.stringify(l))
   } catch {}
 }
+// Keep one snapshot per document. Catalog refreshes must not advance the rotation.
+const rotation = {
+  seen: localList('turf.spreads'),
+  pinned: [],
+  show(ids) {
+    if (ids.every((id) => this.pinned.includes(id))) return
+    this.pinned = ids
+    const prior = localList('turf.spreads').filter((id) => !ids.includes(id))
+    remember('turf.spreads', [...prior, ...ids].slice(-100))
+  },
+}
 function responsive(url, extra) {
   const v = S?.inventory.flatMap((p) => p.variants).find((v) => v.image_url === url)
   if (!v || !url.includes('/storage/v1/object/public/sneaker-images/') || extra.includes('high')) return ''
@@ -739,7 +750,7 @@ async function init(next) {
   else if (path === '/' || path === '/brands')
     content =
       (preview ? '<div class="notice">Draft preview · <a href="/admin#Homepage">Back to editor</a></div>' : '') +
-      landing(S, { card, stock, href, cheapest, photo, sizes }, path === '/brands', preview)
+      landing(S, { card, stock, href, photo, sizes, rotation }, path === '/brands', preview)
   else if (/^\/sneakers\/[a-z0-9-]+$/.test(path) && P(path.slice(-36))) content = product(P(path.slice(-36)))
   else if (['/bag', '/checkout'].includes(path)) content = bag()
   else content = await extraPage()

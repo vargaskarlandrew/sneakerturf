@@ -2006,12 +2006,24 @@ header.wrap :focus-visible {
   object-fit: cover;
   filter: brightness(0.84);
 }
+/* Keep the white model name legible over light colorways. */
+.cover.split::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, #0009, #0000 55%);
+  pointer-events: none;
+  z-index: 1;
+}
 .split .campaignPhoto:focus-visible {
   outline: 3px solid white;
   outline-offset: -4px;
   z-index: 1;
 }
 .collectionTitle {
+  z-index: 2;
+  max-width: calc(100% - 2 * var(--pad));
+  overflow-wrap: anywhere;
   position: absolute;
   bottom: 6%;
   left: var(--pad);
@@ -2026,6 +2038,10 @@ header.wrap :focus-visible {
   letter-spacing: -0.045em;
   text-transform: uppercase;
   text-shadow: 0 1px 3px #0003;
+}
+.collectionTitle h1.long {
+  font-size: 6vw;
+  text-wrap: balance;
 }
 .collectionTitle a {
   pointer-events: auto;
@@ -2106,6 +2122,9 @@ body #grid,
   }
   .collectionTitle h1 {
     font-size: 14vw;
+  }
+  .collectionTitle h1.long {
+    font-size: 10.5vw;
   }
   .collectionTitle a {
     font-size: 13px;

@@ -108,7 +108,51 @@ export function caption(p) {
   const model = m[1].replace(/^NB /, 'New Balance ')
   return [/^(Adizero|Vomero|Speedcat)/i.test(model) ? p.brand + ' ' + model : model, m[2]]
 }
-export function landing(S, { card, stock, href, cheapest, photo, sizes }, directory = false, preview = false) {
+// A fresh visit favors models and colorways the shopper hasn't seen recently.
+// On stock sync, keep the current spread if possible, replacing only unavailable pairs.
+export function stockSpreads(inventory, stock, seen = [], pinned = []) {
+  const groups = new Map()
+  const opening = ['KK3677', 'KK3680']
+  for (const p of inventory) {
+    const qty = stock(p)
+    if (qty <= 0 || !p.images[0]) continue
+    const [model, tone] = caption(p)
+    if (!tone || !model) continue
+    const key = (p.brand + ' ' + model).trim().toLowerCase()
+    if (!groups.has(key)) groups.set(key, { model, items: [], recent: -1, pinned: false, qty: 0 })
+    const group = groups.get(key)
+    const recent = seen.lastIndexOf(p.id)
+    const fixed = pinned.includes(p.id)
+    group.items.push({ p, recent, fixed, qty })
+    group.recent = Math.max(group.recent, recent)
+    group.pinned ||= fixed
+    group.qty += qty
+  }
+  const priority = (item) => {
+    const i = opening.indexOf(item.p.code)
+    return i === -1 ? 0 : opening.length - i
+  }
+  const eligible = []
+  for (const group of groups.values()) {
+    if (group.items.length < 2) continue
+    group.items.sort(
+      (a, b) =>
+        Number(b.fixed) - Number(a.fixed) || a.recent - b.recent || priority(b) - priority(a) || b.qty - a.qty,
+    )
+    group.photos = group.items.slice(0, 2).map((item) => item.p)
+    group.opening = opening.every((code) => group.photos.some((p) => p.code === code))
+    eligible.push(group)
+  }
+  return eligible.sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) ||
+      a.recent - b.recent ||
+      Number(b.opening) - Number(a.opening) ||
+      b.qty - a.qty,
+  )
+}
+
+export function landing(S, { card, stock, href, photo, sizes, rotation }, directory = false, preview = false) {
   const h = S.settings.homepage || {},
     active = (h.active ?? visible(h)) || preview
   const all = S.inventory.filter(stock)
@@ -125,7 +169,12 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
   const featured = picked(h.featured)
   const stars = h.featured?.length ? featured : all.filter((x) => x.featured)
   const selected = active && picked([h.hero])[0]
-  const pair = selected || all.find((p) => p.code === 'FD0884 025') || stars[0] || all[0]
+  const pair =
+    selected ||
+    all.find((p) => p.code === 'FD0884 025') ||
+    stars.find((p) => p.images[0]) ||
+    all.find((p) => p.images[0]) ||
+    all[0]
   const turf = pair?.code === 'FD0884 025'
   const custom = active && !!pair && (!h.hero || selected)
   const large = (custom && h.desktop) || (turf ? '/assets/vomero.webp' : pair?.images[0])
@@ -133,16 +182,16 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
   const [model, tone] = pair ? caption(pair) : ['Sneaker Turf PH', '']
   const label = custom && h.primary
   const target = label ? h.primaryLink : pair ? href(pair) : '/shop'
-  const pairsWithPhotos = (codes) =>
-    codes.map((code) => all.find((p) => p.code === code && p.images[0])).filter(Boolean)
-  const adizero = pairsWithPhotos(['KK3677', 'KK3680'])
-  const split =
-    adizero.length === 2 && !(custom && (selected || h.desktop || h.mobile || h.headline || h.subtitle || label))
+  const spreads = stockSpreads(all, stock, rotation.seen, rotation.pinned)
+  const split = !(custom && (selected || h.desktop || h.mobile || h.headline || h.subtitle || label)) && spreads[0]
+  if (split && !preview) rotation.show(split.photos.map((p) => p.id))
+  const title = split ? split.model.replace(/^Adidas (?=Adizero )/, '') : ''
+  const query = new URLSearchParams({ q: title, availability: 'stock' })
   const hero = split
     ? `<section class="cover split" aria-labelledby="collectionName">
-    ${adizero.map((p) => '<a class="campaignPhoto" href="' + href(p) + '"><img alt="' + e(p.title) + '" fetchpriority="high" src="' + e(p.images[0]) + '"></a>').join('')}
-    <div class="collectionTitle"><h1 id="collectionName">Adizero Evo SL</h1>
-    <a href="/shop?q=Adizero+Evo+SL&amp;availability=stock">Shop the collection ${icon('arrowupright')}</a></div>
+    ${split.photos.map((p) => '<a class="campaignPhoto" href="' + href(p) + '"><img alt="' + e(p.title) + '" fetchpriority="high" src="' + e(p.images[0]) + '"></a>').join('')}
+    <div class="collectionTitle"><h1 id="collectionName" class="${title.length >= 15 ? 'long' : ''}">${e(title)}</h1>
+    <a href="/shop?${e(query.toString())}">Shop the collection ${icon('arrowupright')}</a></div>
   </section>`
     : `<section class="cover ${large === '/assets/vomero.webp' ? 'field' : ''} ${small !== large ? 'mobileArtwork' : ''}">
   ${large ? '<a class="campaignPhoto" href="' + e(target) + '"><picture><source media="(max-width:700px)" srcset="' + e(small) + '"><img alt="' + e(pair.title) + '" fetchpriority="high" src="' + e(large) + '"></picture></a>' : ''}
@@ -177,26 +226,24 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
   const questions = (h.faq || faq).filter(
     (x) => x[1] && (S.manualCheckout || !/checkout|submit proof|place your order/i.test(x[1])),
   )
-  const editorial = h.featured?.length
-    ? stars.filter((p) => p.images.length)
-    : split
-      ? pairsWithPhotos(['HQ1182 001', 'HF1553 200'])
-      : adizero
-  const story = editorial.length ? editorial : stars.filter((p) => p.images.length)
+  const coverPairs = split ? split.photos : [pair]
+  const alternative = spreads.find((group) => !group.photos.some((p) => coverPairs.includes(p)))
+  const story = h.featured?.length
+    ? stars.filter((p) => p.images[0])
+    : alternative?.photos || stars.filter((p) => p.images[0] && !coverPairs.includes(p))
   // Give the most recent eight pairs distinct placements when the edit overlaps.
   const elsewhere = new Set([
-    ...(split ? adizero : [pair]),
+    ...coverPairs,
     ...(h.hidden?.includes('picks') ? [] : winners.slice(0, 4)),
     ...(h.hidden?.includes('featured') ? [] : story.slice(0, 3)),
   ])
-  const fresh = latest.slice(0, 8).filter((item) => !elsewhere.has(item))
+  const newest = latest.slice(0, 8)
+  const fresh = [...newest.filter((item) => !elsewhere.has(item)), ...newest.filter((item) => elsewhere.has(item))]
   const same = story.length > 1 && story.every((p) => caption(p)[0] === caption(story[0])[0])
   const parts = {
     brands: ordered.length && '<div class="brandBand"><strong>Shop by brand</strong>' + brandRow + '</div>',
     arrivals:
-      latest.length &&
-      heading('New arrivals', (active && h.secondaryLink) || '/new-arrivals') +
-        products(fresh.length >= 4 ? fresh : latest),
+      latest.length && heading('New arrivals', (active && h.secondaryLink) || '/new-arrivals') + products(fresh),
     featured:
       story.length &&
       '<div class="story"><h2>' +
