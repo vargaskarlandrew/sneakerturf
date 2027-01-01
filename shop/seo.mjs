@@ -7,6 +7,7 @@ const titles = {
   '/sale': 'Sale',
   '/new-arrivals': 'New arrivals',
   '/brands': 'Brands',
+  '/warehouse': 'Warehouse 2 · Dasmariñas City, Cavite',
   '/wishlist': 'Wishlist',
   '/bag': 'Shopping bag',
   '/admin': 'Store admin',

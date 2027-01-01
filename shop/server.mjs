@@ -26,6 +26,9 @@ export function application(pool, config) {
           styleSrc: ["'self'", "'unsafe-inline'"],
           formAction: ["'self'"],
           frameAncestors: ["'none'"],
+          frameSrc: [
+            (req) => (req.url?.split('?')[0] === '/warehouse' ? 'https://www.openstreetmap.org' : "'none'"),
+          ],
           upgradeInsecureRequests: local ? null : [],
         },
       },

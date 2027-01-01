@@ -112,6 +112,7 @@ const nav = () =>
     ['/new-arrivals', 'New arrivals'],
     ['/brands', 'Brands'],
     ['/sale', 'Sale'],
+    ['/warehouse', 'Warehouse'],
   ]
     .map(
       ([to, title]) => '<a href="' + to + '" ' + (to === path ? 'aria-current="page"' : '') + '>' + title + '</a>',
@@ -145,12 +146,14 @@ function footer() {
   ]
     .map(([k, t]) => (a[k] ? external(a[k], t) : ''))
     .join('')}</div>
- <div><strong>Shop</strong><a href="/shop">All sneakers</a><a href="/request">Request a pair</a><a href="/wishlist">Wishlist</a><a href="/shop?view=Recently+viewed">Recently viewed</a><a href="/shop?view=Best+sellers">Best sellers</a><a href="/account">My account</a><a href="/track">Track an order</a></div>
+ <div><strong>Shop</strong><a href="/shop">All sneakers</a><a href="/request">Request a pair</a><a href="/wishlist">Wishlist</a><a href="/shop?view=Recently+viewed">Recently viewed</a><a href="/shop?view=Best+sellers">Best sellers</a><a href="/account">My account</a>${S.manualCheckout ? '<a href="/track">Track an order</a>' : ''}</div>
  <div><strong>Customer care</strong>${Object.entries(pages)
    .slice(0, 6)
    .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
    .join('')}</div>
- <div><strong>Store information</strong><a href="/admin">Owner sign in</a>${Object.entries(pages)
+ <div><strong>Store information</strong><a href="/warehouse">Warehouse map</a><a href="/admin">Owner sign in</a>${Object.entries(
+   pages,
+ )
    .slice(6)
    .map(([k, v]) => '<a href="/info/' + k + '">' + v + '</a>')
    .join('')}</div></footer>`
@@ -564,7 +567,7 @@ const actions = {
   menu: () =>
     panel(
       'Explore',
-      `<div class="flow">${nav()}<a href="/track">Track order</a><a href="/account">My account</a>${modes
+      `<div class="flow">${nav()}${S.manualCheckout ? '<a href="/track">Track order</a>' : ''}<a href="/account">My account</a>${modes
         .filter((m) => !['New arrivals', 'On sale', 'All pairs'].includes(m))
         .map((m) => '<a href="/shop?view=' + encodeURIComponent(m) + '#shop">' + m + '</a>')
         .join('')}<a href="/request">Request a pair</a><a href="/info/order">How to order</a></div>`,
@@ -715,6 +718,10 @@ const pages = {
 }
 async function init(next) {
   S = next || (await run('catalog'))
+  if (path === '/track' && !S.manualCheckout && !/^#[a-f0-9]{64}$/.test(location.hash)) {
+    location.replace('/info/order')
+    return
+  }
   try {
     voucher = sessionStorage.getItem('voucher') || ''
     if (path === '/checkout') {
@@ -803,7 +810,31 @@ async function init(next) {
     if ($('#delivery')) await calculate()
   }
 }
+function warehousePage() {
+  const lot = 'Block 3, Lot 16'
+  const street = 'Sydney Street corner Bonn Street'
+  const area = 'Southplains Subdivision'
+  const city = 'Dasmariñas City, Cavite'
+  const maps =
+    'https://www.google.com/maps/search/?api=1&query=' +
+    encodeURIComponent([lot, street, area, city, 'Philippines'].join(', '))
+  // Show the area around Bonn Street without implying a verified entrance pin.
+  return `<section class="wrap warehouse">
+    <div><a href="/shop" class="link">← Shop sneakers</a>
+    <h1>Warehouse 2</h1>
+    <address>${lot}<br>${street}<br>${area}<br>${city}</address>
+    <p>Message us on Instagram to confirm pickup and get the exact pin before you visit.</p>
+    <div class="warehouseLinks">
+    <a class="dark instagramOrder" href="${e(maps)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ${icon('arrowupright')}</a>
+    <a class="link" href="${e(ig())}" target="_blank" rel="noopener noreferrer">Message on Instagram ↗</a>
+    </div></div>
+    <figure><iframe title="Map of the Bonn Street area in Southplains Subdivision" referrerpolicy="no-referrer"
+      src="https://www.openstreetmap.org/export/embed.html?bbox=120.9289%2C14.3425%2C120.9352%2C14.3469&amp;layer=mapnik"></iframe>
+    <figcaption>Southplains Subdivision · Approximate area</figcaption></figure>
+  </section>`
+}
 async function extraPage() {
+  if (path === '/warehouse') return warehousePage()
   if (path === '/track') return tracking()
   if (['/account', '/activate'].includes(path)) return accountPage()
   if (path === '/request' || path.startsWith('/info/')) return information()
@@ -1077,27 +1108,32 @@ async function accountPage() {
    ),
    'No saved addresses yet.',
  )}${btn('address', 'Add address', 'outline')}
- <h2>Order history</h2>${list(
-   profile.orders.map(
-     (x) =>
-       '<p><b>' +
-       e(x.ref) +
-       ' · ' +
-       php(x.total) +
-       '</b><br>' +
-       date(x.created) +
-       ' · ' +
-       x.state +
-       ' · ' +
-       x.payment +
-       '<br><a class="link" href="/track#' +
-       x.tracking +
-       '">Track order</a>' +
-       btn('reorder', 'Add again', 'link', x.ref) +
-       '</p>',
-   ),
-   'Orders placed while signed in will appear here.',
- )}`,
+ ${
+   S.manualCheckout || profile.orders.length
+     ? '<h2>Order history</h2>' +
+       list(
+         profile.orders.map(
+           (x) =>
+             '<p><b>' +
+             e(x.ref) +
+             ' · ' +
+             php(x.total) +
+             '</b><br>' +
+             date(x.created) +
+             ' · ' +
+             x.state +
+             ' · ' +
+             x.payment +
+             '<br><a class="link" href="/track#' +
+             x.tracking +
+             '">Track order</a>' +
+             btn('reorder', 'Add again', 'link', x.ref) +
+             '</p>',
+         ),
+         'Orders placed while signed in will appear here.',
+       )
+     : ''
+ }`,
   )
 }
 const mailForm = (signup) =>
@@ -1184,7 +1220,7 @@ function information() {
     payment:
       'Message us on Instagram to confirm availability, your total and payment instructions before sending money.',
     shipping: 'Send your city or municipality by Instagram DM for delivery fees and pickup options.',
-    faq: 'Does my bag reserve a pair?\nNo. Please message us to confirm availability.\n\nHow do I follow up?\nContinue the conversation on Instagram. For an earlier website order, use your private tracking link.',
+    faq: 'Does my bag reserve a pair?\nNo. Please message us to confirm availability.\n\nHow do I follow up?\nContinue the conversation on Instagram so we can check your order.',
   }
   if (!S.manualCheckout && Object.hasOwn(dmInfo, key))
     return paper(pages[key], '<p class="prose">' + e(dmInfo[key]) + '</p>' + instagramOrder())
@@ -1194,7 +1230,9 @@ function information() {
     contact: [
       a.address,
       a.contact,
-      'For order support, include your order reference. Keep tracking links and payment screenshots private.',
+      S.manualCheckout
+        ? 'For order support, include your order reference. Keep tracking links and payment screenshots private.'
+        : 'For order support, reply in your Instagram conversation.',
     ]
       .filter(Boolean)
       .join('\n\n'),
@@ -1223,7 +1261,8 @@ function information() {
             .map((x) => e(x.name) + ' · ' + php(x.fee) + (x.minimum ? ' from ' + php(x.minimum) : ''))
             .join('<br>')
         : key === 'contact'
-          ? ['instagram', 'facebook', 'messenger'].map((k) => (a[k] ? external(a[k], k + ' ↗') : '')).join(' ')
+          ? '<a class="link" href="/warehouse">Warehouse map</a> ' +
+            ['instagram', 'facebook', 'messenger'].map((k) => (a[k] ? external(a[k], k + ' ↗') : '')).join(' ')
           : ''
   return paper(
     pages[key],

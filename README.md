@@ -1,5 +1,9 @@
 # Sneaker Turf PH
 
+## Instagram storefront
+
+The redesigned storefront runs as a separate Node service. Follow the [Instagram deployment guide](shop/RELEASE.md). Keep `STORE_MANUAL_CHECKOUT=false`. Shoppers copy their selected pairs and message @sneaker_turf, while staff continue recording sales in the Hub. The homepage rotates in-stock sneakers across visits. The Warehouse 2 map is at `/warehouse`.
+
 ## E-commerce service
 Read the [pre-production audit](AUDIT_REPORT.md), [admin access guide](ADMIN_GUIDE.md), [checkout flow](CHECKOUT_FLOW.md) and [launch gates](PRODUCTION_CHECKLIST.md). Manual payments now require the third commerce migration, `supabase/payment_reservations.sql`.
 

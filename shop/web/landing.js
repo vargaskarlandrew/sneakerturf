@@ -57,10 +57,7 @@ const instagramFaq = [
   ['Does my bag reserve stock?', 'No. Message us on Instagram to confirm availability before paying.'],
   ['How do I pay?', 'Our team will confirm the total and payment instructions in your Instagram conversation.'],
   ['Is pickup available?', 'Ask us on Instagram about pickup or send your city for a delivery estimate.'],
-  [
-    'How can I follow up?',
-    'Reply in your Instagram conversation. For an earlier website order, use your private tracking link.',
-  ],
+  ['How can I follow up?', 'Reply in your Instagram conversation so we can check your order.'],
   ...checkoutFaq.slice(6, 8),
 ]
 export const faq = globalThis.document?.body?.dataset.checkout === 'manual' ? checkoutFaq : instagramFaq

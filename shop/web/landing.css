@@ -2232,3 +2232,68 @@ body #grid,
     display: block;
   }
 }
+
+.warehouse {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: center;
+  gap: clamp(32px, 5vw, 88px);
+  max-width: 1640px;
+  margin: auto;
+  padding-block: clamp(40px, 5vw, 88px);
+}
+.warehouse h1 {
+  font:
+    800 clamp(33px, 4.7vw, 74px) / 1 Archivo,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+  margin: 32px 0 20px;
+}
+.warehouse address {
+  font-style: normal;
+  font-size: clamp(16px, 1.15vw, 20px);
+  font-weight: 700;
+}
+.warehouse p {
+  color: var(--muted);
+  max-width: 42ch;
+  margin: 16px 0 24px;
+}
+.warehouseLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 24px;
+}
+.warehouse figure {
+  margin: 0;
+}
+.warehouse iframe {
+  display: block;
+  width: 100%;
+  height: clamp(410px, 36vw, 570px);
+  border: 1px solid var(--line);
+  background: var(--warm);
+}
+.warehouse figcaption {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+@media (max-width: 800px) {
+  .warehouse {
+    grid-template-columns: 1fr;
+    padding-block: 28px;
+  }
+  .warehouse h1 {
+    font-size: clamp(33px, 10.8vw, 56px);
+    margin-top: 24px;
+  }
+  .warehouseLinks {
+    gap: 10px 20px;
+  }
+  .warehouse iframe {
+    height: 330px;
+  }
+}

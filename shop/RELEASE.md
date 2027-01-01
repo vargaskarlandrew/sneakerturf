@@ -1,5 +1,11 @@
 # Sneaker Turf PH • Release and recovery
 
+## Instagram storefront
+
+Keep `STORE_MANUAL_CHECKOUT=false` and checkout closed in store settings. This release sends shoppers to @sneaker_turf to confirm a pair, payment and pickup. A bag or Instagram link does not reserve a box. Staff record confirmed sales in the existing Hub. The server still requires the shop schema and all three migrations below for catalog access and compatibility with existing orders.
+
+Before cutover, verify the mobile and desktop layouts, rotation across visits, replacement of sold-out pairs, the bag’s copy action, Instagram links, and the Warehouse 2 address on `/warehouse`. The embedded OpenStreetMap shows the Bonn Street area. Google Maps searches the full address. Confirm the pickup entrance with the team. Include the external map in the owner’s privacy review. Check that `/checkout` leads to the bag, `/track` leads to ordering instructions and an existing private order link still works. Test with synthetic data on isolated staging.
+
 ## What runs where
 
 The new shop is a Node 24 service. It serves the storefront, product URLs, merchant admin at **/admin**, private media, JSON API, server-generated sharing metadata, sitemap, and background tasks from one HTTPS origin. Use a persistent process with PostgreSQL session support. Static Cloudflare assets and the Vite output alone cannot run checkout. Keep the existing Vercel Hub and its printed QR URL. The legacy Worker can continue serving the catalog during review.
@@ -65,6 +71,7 @@ Use the host's secret store. [.env.shop.example](../.env.shop.example) contains 
 
 | Variable | Set to |
 | --- | --- |
+| STORE_MANUAL_CHECKOUT | Keep false for Instagram ordering. |
 | STORE_ORIGIN | Exact approved HTTPS origin without a path or trailing slash |
 | DATABASE_URL | Encoded dedicated login URI with no query string. Use the Supabase direct endpoint or session pooler on 5432. Adapt the username for the pooler. |
 | PG_CA | PEM chain from the database provider if needed. Literal backslash-n line separators work. Certificate checks stay enabled. |

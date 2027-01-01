@@ -65,7 +65,7 @@ async function start(browser) {
   if (process.argv.includes('--reset-fixture')) {
     await api(owner, '/lab/run', { task: 'reset' }, 400)
     await api(p, '/lab/run', { task: 'reset', confirmed: true }, 403)
-    await p.goto('/track')
+    await p.goto('/info/order')
     await lab('reset')
     await owner.reload()
     await owner.waitForSelector('aside')
@@ -79,6 +79,50 @@ async function start(browser) {
   assert.equal(cat.inventory.length, 49)
   assert.equal(cat.inventory.flatMap((x) => x.variants).length, 99)
   assert.equal((await summary(owner)).boxes.length, 190)
+  if (!cat.manualCheckout) {
+    await p.click('header [data-act="menu"]')
+    await p.waitForSelector('#panel a[href="/warehouse"]')
+    assert.equal(await p.locator('a[href="/track"]').count(), 0)
+    await p.click('#panel a[href="/warehouse"]')
+    await p.waitForSelector('.warehouse iframe')
+    assert.match(await p.innerText('.warehouse address'), /Sydney Street corner Bonn Street/)
+    const maps = new URL(await p.getAttribute('.warehouseLinks a', 'href'))
+    assert.equal(maps.origin, 'https://www.google.com')
+    assert.match(maps.searchParams.get('query'), /Block 3, Lot 16.*Southplains.*Dasmariñas/)
+    await fit(p, 'warehouse')
+    await p.goto('/track')
+    await p.waitForURL('**/info/order')
+    await p.waitForSelector('.instagramOrder')
+    assert.equal(await p.locator('form#track').count(), 0)
+    // Check the legacy handoff without requesting a real order.
+    const token = 'a'.repeat(64)
+    await p.addInitScript((key) => {
+      if (location.pathname !== '/track' || location.hash !== '#' + key) return
+      const original = window.fetch
+      window.fetch = (url, options) => {
+        if (url !== '/api/orders/track') return original(url, options)
+        if (JSON.parse(options.body).token !== key) throw Error('Incorrect legacy order token')
+        return Promise.resolve(
+          Response.json({
+            ref: 'SAMPLE',
+            state: 'Confirmed',
+            payment: 'Paid',
+            method: { type: 'Cash' },
+            total: 100,
+            subtotal: 100,
+            fee: 0,
+            discount: 0,
+            items: [],
+            events: [],
+          }),
+        )
+      }
+    }, token)
+    await p.goto('/track#' + token)
+    await p.waitForSelector('.orderState h2:has-text("Confirmed")')
+    await p.goto('/')
+    await p.waitForSelector('.cover')
+  }
   if (!process.argv.includes('--reset-fixture')) return
   try {
     await exercise(p, owner, lab, cat)
@@ -374,7 +418,7 @@ async function recovery(browser) {
   await p.waitForSelector('h3:has-text("Under Review")')
   await p.goto('/account')
   await p.waitForSelector('text=' + receipt.ref)
-  await p.goto('/track')
+  await p.goto('/info/order')
   console.log('Customer login, Maya upload and account history passed')
   for (const args of [['stop'], ['start', '--local']])
     execFileSync(process.execPath, ['staging/run.mjs', ...args], {
