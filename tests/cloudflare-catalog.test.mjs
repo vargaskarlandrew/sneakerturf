@@ -1,5 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import worker from '../cloudflare-catalog/worker.mjs'
+import pages from '../cloudflare-catalog/pages/_worker.js'
+
+test('legacy URLs preserve encoded links and never change the destination host', async () => {
+  for (const path of ['/', '/shop?q=New+Balance&size=6%20W', '/sneakers/FD0884%20025', '//example.com/']) {
+    const res = await worker.fetch(new Request('https://catalog.example.workers.dev' + path), {})
+    assert.equal(res.status, 308)
+    assert.equal(res.headers.get('location'), 'https://sneakerturf-ph.pages.dev' + path)
+  }
+})
+
+test('Pages reaches the catalog through its service binding without redirecting', async () => {
+  const url = 'https://sneakerturf-ph.pages.dev/shop?q=Adidas'
+  const ASSETS = { fetch: req => new Response(req.url) }
+  const CATALOG = { fetch: (input, opts) => worker.fetch(new Request(input, opts), { ASSETS }) }
+  const res = await pages.fetch(new Request(url), { CATALOG })
+  assert.equal(res.status, 200)
+  assert.equal(await res.text(), url)
+})
 import { inventory, loadStock } from '../cloudflare-catalog/stock.js'
 import { stockSpreads } from '../shop/web/landing.js'
 

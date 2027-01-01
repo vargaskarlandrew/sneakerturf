@@ -18,7 +18,7 @@ Cloudflare Workers Builds tracks main for the sneakerturf-ph Worker. Preview bui
 
     npx wrangler deploy --config cloudflare-catalog/wrangler.jsonc --keep-vars
 
-The build uses the two public inventory settings stored in Cloudflare. Never commit their values. The build writes the Git commit SHA to catalog-dist/revision.txt. Check /revision.txt on the Worker and on https://sneakerturf-ph.pages.dev after a release. The Pages address forwards requests to the Worker and has a static fallback. A missing or different revision needs investigation. Check the live /shop inventory on both addresses.
+The build uses the two public inventory settings stored in Cloudflare. Never commit their values. The build writes the Git commit SHA to catalog-dist/revision.txt. Check /revision.txt on the Worker and on https://sneakerturf-ph.pages.dev after a release. The primary Pages address uses the CATALOG service binding to read the Worker assets and has a static fallback. Public workers.dev links redirect to Pages with HTTP 308. Check that redirect before following it. To update the Pages bridge itself, copy catalog-dist into cloudflare-catalog/pages/dist, copy pages/_worker.js into that dist directory, and run npx wrangler pages deploy dist --project-name sneakerturf-ph --branch main from cloudflare-catalog/pages. Ordinary catalog changes require only the automatic Worker build. A missing or different revision needs investigation. Check the live /shop inventory on both addresses.
 
 ## Replacing the existing catalog
 

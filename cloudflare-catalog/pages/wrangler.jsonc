@@ -1,0 +1,6 @@
+{
+  "name": "sneakerturf-ph",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-29",
+  "services": [{ "binding": "CATALOG", "service": "sneakerturf-ph" }]
+}

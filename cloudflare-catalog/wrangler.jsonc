@@ -1,8 +1,11 @@
 {
   "name": "sneakerturf-ph",
+  "main": "./worker.mjs",
   "workers_dev": true,
   "compatibility_date": "2025-06-01",
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": true,
     "directory": "../catalog-dist",
     "not_found_handling": "single-page-application"
   }
