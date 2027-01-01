@@ -1,4 +1,4 @@
-import { esc as e, icon } from './shared.js'
+import { $, esc as e, icon } from './shared.js'
 export const sections = {
   brands: 'Shop by brand',
   arrivals: 'New arrivals',
@@ -172,7 +172,7 @@ export function spreadContent(split, href) {
 
 export function landing(
   S,
-  { card, stock, href, photo, sizes, rotation, warehouseSection },
+  { card, stock, href, photo, sizes, rotation, warehouseSection, arrivalsLabel = 'New arrivals' },
   directory = false,
   preview = false,
 ) {
@@ -264,7 +264,7 @@ export function landing(
   const parts = {
     brands: ordered.length && '<div class="brandBand"><strong>Shop by brand</strong>' + brandRow + '</div>',
     arrivals:
-      latest.length && heading('New arrivals', (active && h.secondaryLink) || '/new-arrivals') + products(fresh),
+      latest.length && heading(arrivalsLabel, (active && h.secondaryLink) || '/new-arrivals') + products(fresh),
     featured:
       story.length &&
       '<div class="story"><h2>' +
@@ -373,4 +373,121 @@ export function landing(
     warehouseSection(true) +
     (supporting ? '<section class="wrap indexLinks">' + supporting + '</section>' : '')
   )
+}
+
+// Both storefronts share the same stock-aware carousel and pickup location.
+export function createRotation(localList, remember) {
+  // Pin the current slide during stock sync. Only the timer or a fresh visit advances it.
+  return {
+    seen: localList('turf.spreads'),
+    paused: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    pinned: [],
+    show(ids) {
+      if (ids.every((id) => this.pinned.includes(id))) return
+      this.pinned = ids
+      const prior = localList('turf.spreads').filter((id) => !ids.includes(id))
+      this.seen = [...prior, ...ids].slice(-100)
+      remember('turf.spreads', this.seen)
+    },
+  }
+}
+
+let stopRotation = () => {}
+export function startRotation(rotation, inventory, stock, href) {
+  stopRotation()
+  const toggle = $('.rotationToggle')
+  if (!toggle) return
+  const slide = $('.collectionSlide')
+  const unavailable = new Set()
+  let visible = false
+  let timer
+  const updateButton = () => {
+    const label = rotation.paused ? 'Play rotation' : 'Pause rotation'
+    toggle.setAttribute('aria-label', label)
+    toggle.title = label
+    toggle.innerHTML = rotation.paused
+      ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2 18 10 5 18Z"/></svg>'
+      : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg>'
+  }
+  function schedule() {
+    clearTimeout(timer)
+    if (!visible || document.hidden || rotation.paused || slide.matches(':focus-within') || !slide.isConnected)
+      return
+    const next = nextSpread(
+      inventory.filter((p) => !unavailable.has(p.id)),
+      stock,
+      rotation.seen,
+      rotation.pinned,
+    )
+    if (!next) {
+      toggle.hidden = true
+      return
+    }
+    // Load both photos off screen. A slow network should never expose a blank slide.
+    const pending = document.createElement('div')
+    pending.innerHTML = spreadContent(next, href)
+    const photos = Array.from(pending.querySelectorAll('img'))
+    timer = setTimeout(() => {
+      if (!slide.isConnected) return
+      photos.forEach((img, i) => {
+        if (img.complete && !img.naturalWidth) unavailable.add(next.photos[i].id)
+      })
+      if (
+        !$('#panel').open &&
+        !slide.matches(':active') &&
+        photos.every((img) => img.naturalWidth && img.complete)
+      ) {
+        slide.replaceChildren(...Array.from(pending.childNodes))
+        rotation.show(next.photos.map((p) => p.id))
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          photos.forEach((img) => img.animate({ opacity: [0.65, 1] }, 350))
+        }
+      }
+      schedule()
+    }, 5000)
+  }
+  toggle.onclick = () => {
+    rotation.paused = !rotation.paused
+    updateButton()
+    schedule()
+  }
+  updateButton()
+  const observer = new window.IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    schedule()
+  })
+  observer.observe(slide)
+  slide.addEventListener('focusin', () => clearTimeout(timer))
+  slide.addEventListener('focusout', () => window.queueMicrotask(schedule))
+  document.addEventListener('visibilitychange', schedule)
+  stopRotation = () => {
+    clearTimeout(timer)
+    observer.disconnect()
+    document.removeEventListener('visibilitychange', schedule)
+  }
+}
+
+export function warehouseMap(home, instagram) {
+  // Google Maps place 0x3397d50066000a87:0x18ae27b09b25d0d7, Sneaker Turf Warehouse 2.
+  const pin = '14.3437622,120.9318104'
+  const directions = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(pin)
+  const embed =
+    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d483.180360639785!2d120.93181039999999!3d14.3437622!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3397d50066000a87%3A0x18ae27b09b25d0d7!2sSneaker%20Turf%20Warehouse%202!5e0!3m2!1sen!2sph!4v1798765943514!5m2!1sen!2sph'
+  return `<section class="wrap warehouse${home ? ' visit' : ''}" id="visit" aria-labelledby="visitTitle">
+    <div>
+    ${
+      home
+        ? `<div class="visitLabel">${icon('mappin')} Visit us · Warehouse 2</div>
+      <h2 id="visitTitle">See them<br>in person.</h2>`
+        : '<a href="/shop" class="link">← Shop sneakers</a><h1 id="visitTitle">Warehouse 2</h1>'
+    }
+    <address>Block 3, Lot 16, Southplains Subdivision<br>Sydney Street corner Bonn Street<br>Dasmariñas City, Cavite</address>
+    <p>Send us the pair and your US size on Instagram so we can confirm availability and a time to visit.</p>
+    <div class="warehouseLinks">
+    <a class="dark instagramOrder" href="${e(directions)}" target="_blank" rel="noopener noreferrer">Get directions ${icon('arrowupright')}</a>
+    <a class="link" href="${e(instagram)}" target="_blank" rel="noopener noreferrer">Message on Instagram ↗</a>
+    </div></div>
+    <iframe title="Sneaker Turf Warehouse 2 on Google Maps" loading="lazy" allowfullscreen
+      referrerpolicy="no-referrer" src="${embed}"></iframe>
+  </section>`
 }

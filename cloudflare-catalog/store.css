@@ -1,0 +1,13 @@
+#requestPair {
+  display: grid;
+  gap: 18px;
+  margin-top: 24px;
+}
+.paper.read > .instagramOrder {
+  margin-block: 16px;
+  display: flex;
+  width: fit-content;
+}
+.item > .link {
+  margin-left: auto;
+}
