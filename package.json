@@ -9,6 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "shop": "node --env-file-if-exists=.env.shop shop/server.mjs",
+    "shop:demo": "node shop/tools/demo.mjs",
     "shop:local": "node shop/tools/local.mjs",
     "shop:check": "node shop/tools/check.mjs",
     "shop:browser": "node tests/browser.cjs",

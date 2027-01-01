@@ -571,17 +571,22 @@ test('Startup sweep releases overdue unpaid order without a customer request and
 })
 test('Database unavailable gives generic failure and no success response', async () => {
   const { application } = await import('../shop/server.mjs')
-  const origin = 'http://127.0.0.1:5193'
-  const app = application(
-    {
-      connect: async () => {
-        throw Error('Synthetic confidential details')
-      },
-    },
-    { origin, local: true },
-  ).listen(5193, '127.0.0.1')
+  const { createServer } = await import('node:http')
+  const app = createServer().listen(0, '127.0.0.1')
   try {
     await once(app, 'listening')
+    const origin = 'http://127.0.0.1:' + app.address().port
+    app.on(
+      'request',
+      application(
+        {
+          connect: async () => {
+            throw Error('Synthetic confidential details')
+          },
+        },
+        { origin, local: true },
+      ),
+    )
     const result = await fetch(origin + '/api/store/place', {
       method: 'POST',
       headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Store': '1' },

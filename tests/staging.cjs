@@ -79,6 +79,21 @@ async function start(browser) {
   assert.equal(cat.inventory.length, 49)
   assert.equal(cat.inventory.flatMap((x) => x.variants).length, 99)
   assert.equal((await summary(owner)).boxes.length, 190)
+  await p.goto('/shop')
+  await p.waitForSelector('#grid .pairSizes a')
+  await p.click('.brandTab[data-id="Adidas"]')
+  await p.selectOption('#sizePick', '7.5W')
+  const matching = cat.inventory.filter(
+    (pair) => pair.brand === 'Adidas' && pair.variants.some((v) => v.quantity && v.size === '7.5W'),
+  )
+  assert(matching.length)
+  assert.equal(await p.locator('#grid article').count(), matching.length)
+  assert.equal(await p.locator('.pairSizes a[aria-current]').count(), matching.length)
+  await p.click('.pairSizes a[aria-current]')
+  await p.waitForSelector('.choose button[aria-pressed="true"]')
+  assert.match(await p.innerText('.choose button[aria-pressed="true"]'), /7\.5W/)
+  await p.goto('/')
+  await p.waitForSelector('.cover')
   if (!cat.manualCheckout) {
     await p.click('header [data-act="menu"]')
     await p.waitForSelector('#panel a[href="/warehouse"]')

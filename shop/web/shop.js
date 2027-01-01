@@ -160,14 +160,21 @@ function footer() {
 }
 
 function card(p) {
-  const s = stock(p),
-    v = cheapest(p)
-  const [model, tone] = caption(p)
-  const size = params.get('size')
-  const target =
-    href(p) + (size && variants(p).some((x) => x.size === size) ? '?size=' + encodeURIComponent(size) : '')
-  return `<article class="pair"><a href="${target}"><div class="photo">${photo(p.images[0], p.title)}</div>
- <div class="nameLine"><h3>${e(model)}</h3></div>${tone ? '<span class="tone">' + e(tone) + '</span>' : ''}${price(v)}${s ? '' : '<span class="unavailable">Sold out</span>'}</a>
+  const available = variants(p)
+  const options = sizes(available.map((v) => v.size))
+  const selectedSize = available.find((v) => v.size === params.get('size'))
+  const target = href(p)
+  const bySize = (size) => target + '?size=' + encodeURIComponent(size)
+  const title = p.colorway && !p.title.endsWith(p.colorway) ? p.title + ' ' + p.colorway : p.title
+  const chips = options
+    .map(
+      (size) =>
+        `<a href="${bySize(size)}" aria-label="${e(title)}, US ${e(size)}" ${size === selectedSize?.size ? 'aria-current="true"' : ''}>${e(size.toLowerCase())}</a>`,
+    )
+    .join('')
+  return `<article class="pair"><a href="${selectedSize ? bySize(selectedSize.size) : target}"><div class="photo">${photo(p.images[0], p.title)}</div>
+ <span class="sku">${e(p.code || p.brand)}</span><h3>${e(title)}</h3>${price(selectedSize || cheapest(p))}</a>
+ ${chips ? '<div class="pairSizes">US ' + chips + '</div>' : '<span class="unavailable">Sold out</span>'}
  ${heart(p)}${btn('quick', 'Quick view', 'quick', p.id)}</article>`
 }
 function heart(p) {
@@ -177,14 +184,23 @@ function home() {
   const items = S.inventory
   const all = (a, label) => [['', label], ...a]
   const filter = (key, label, arr) => select(key, label, all(arr, 'Any'), params.get(key), '')
+  const priority = ['Nike', 'Adidas', 'New Balance', 'Puma']
+  const brands = uniq(items.map((p) => p.brand)).sort((a, b) => {
+    const rank = (x) => (priority.includes(x) ? priority.indexOf(x) : priority.length)
+    return rank(a) - rank(b) || a.localeCompare(b)
+  })
+  const sizesForSale = sizes(items.flatMap((p) => variants(p).map((v) => v.size))).map((x) => [x, 'US ' + x])
   const drops = S.offers.filter((p) => p.kind === 'Drop')
   const banners = S.offers.filter(
     (p) =>
       p.kind !== 'Drop' && (p.kind === 'Banner' || p.minimum || p.brand || p.product || p.kind === 'Shipping'),
   )
   return `<section id="shop" class="wrap">
- <div class="catalogBar"><div><h1>${e(params.get('q') ? 'Search results' : collection === 'All pairs' ? 'Shop' : collection)}</h1><span id="matched" aria-live="polite"></span></div>
- <div class="sorting">${btn('filters', icon('slidershorizontal') + ' Filters', 'filterButton')}<label><span id="sortName">Sort by</span><select id="sortPick" aria-label="Sort by">${[
+ <div class="listingTitle ${collection === 'All pairs' && !params.get('q') ? 'sr-only' : ''}"><h1>${e(params.get('q') ? 'Search results' : collection === 'All pairs' ? 'Shop' : collection)}</h1><span id="matched" aria-live="polite"></span></div>
+ <div class="catalogBar"><div class="brandTabs" role="group" aria-label="Filter by brand">${btn('brandPick', 'All pairs <small id="pairCount"></small>', 'brandTab')}${brands.map((b) => btn('brandPick', e(b), 'brandTab', b)).join('')}</div>
+ <div class="sorting">
+ <label><span id="sizeName">All sizes</span><select id="sizePick" aria-label="US size"><option value="">All sizes</option>${sizesForSale.map(([x, label]) => '<option value="' + e(x) + '">' + e(label) + '</option>').join('')}</select>${icon('chevrondown')}</label>
+ <label><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v18m-5-5 5 5 5-5M17 21V3m-5 5 5-5 5 5"/></svg><span id="sortName">Featured</span><select id="sortPick" aria-label="Sort by">${[
    ['', 'Featured'],
    ['new', 'Newest'],
    ['sold', 'Popularity'],
@@ -205,18 +221,15 @@ function home() {
        v +
        '</option>',
    )
-   .join('')}</select>${icon('chevrondown')}</label></div></div>
+   .join('')}</select>${icon('chevrondown')}</label>
+ ${ctl('filters', 'slidershorizontal', 'More filters')}${ctl('refresh', 'refreshcw', 'Refresh stock')}</div></div>
  <dialog id="filterDrawer" aria-labelledby="filterTitle"><div class="headrow"><h2 id="filterTitle">Filters</h2>${ctl('doneFilters', 'x', 'Close filters')}</div>
  <form id="filters">${filter('brand', 'Brand', uniq(items.map((p) => p.brand)).sort())}
  ${filter('availability', 'Availability', [
    ['stock', 'In stock'],
    ['out', 'Sold out'],
  ])}
- ${filter(
-   'size',
-   'Find my size',
-   sizes(items.flatMap((p) => variants(p).map((v) => v.size))).map((x) => [x, 'US ' + x]),
- )}
+ ${filter('size', 'Find my size', sizesForSale)}
  ${filter('budget', 'Budget', [
    ...budgets,
    ['3000', 'Up to ₱3,000'],
@@ -229,6 +242,11 @@ function home() {
  <div id="selection"></div><div id="grid"></div></section>
  ${[...drops, ...banners].map((p) => `<section class="wrap drop">${p.image ? photo(p.image, '') : ''}<div><small>${p.kind === 'Drop' ? 'UPCOMING DROP' : 'STORE PROMO'}</small><h2>${e(p.title)}</h2>${p.kind === 'Percent' ? p.amount + '% off · ' : p.kind === 'Fixed' ? php(p.amount) + ' off · ' : p.kind === 'Shipping' ? 'Free shipping · ' : ''}${e(P(p.product)?.title || p.brand || '')} ${p.minimum ? 'Minimum ' + php(p.minimum) + ' · ' : ''}${p.kind === 'Drop' ? 'Starts ' + date(p.starts) : p.ends ? 'Ends ' + date(p.ends) : ''}</div></section>`).join('')}`
 }
+function setFilter(name, value) {
+  const form = $('#filters')
+  form.elements.namedItem(name).value = value
+  form.dispatchEvent(new window.Event('change'))
+}
 function grid() {
   const form = $('#filters')
   if (!form) return
@@ -236,13 +254,19 @@ function grid() {
   const sort = $('#sortPick').value,
     q = params.get('q') || ''
   $('#sortName').textContent =
-    { low: 'Price ↑', high: 'Price ↓', sold: 'Popular', new: 'Newest' }[sort] || 'Sort by'
-  const active = Array.from(form.querySelectorAll('select')).filter((el) => el.value)
+    { low: 'Price ↑', high: 'Price ↓', sold: 'Popular', new: 'Newest' }[sort] || 'Featured'
+  $('#sizePick').value = size
+  $('#sizeName').textContent = size ? 'US ' + size : 'All sizes'
+  for (const tab of document.querySelectorAll('.brandTab'))
+    tab.setAttribute('aria-pressed', String(tab.getAttribute('data-id') === brand))
+  const active = Array.from(form.querySelectorAll('select')).filter(
+    (el) => el.value && el.name !== 'brand' && el.name !== 'size',
+  )
   $('#selection').innerHTML =
     (q ? btn('unfilter', e(q) + icon('x'), 'clearOne', 'q') : '') +
     active.map((el) => btn('unfilter', e(el.selectedOptions[0].text) + icon('x'), 'clearOne', el.name)).join('')
   const mode = sort
-  let pool = (collection === 'Recently viewed' ? recent() : S.inventory).filter((p) => {
+  const candidates = (collection === 'Recently viewed' ? recent() : S.inventory).filter((p) => {
     if (
       (availability === 'stock' && !stock(p)) ||
       (availability === 'out' && stock(p)) ||
@@ -251,7 +275,7 @@ function grid() {
       (collection === 'On sale' && !p.variants.some((v) => v.net < Math.round(v.price * 100)))
     )
       return false
-    if (!matches(p, q) || (category && category !== p.category) || (brand && brand !== p.brand)) return false
+    if (!matches(p, q) || (category && category !== p.category)) return false
     return (
       (!size && !budget) ||
       (availability === 'out' && !size ? p.variants : variants(p)).some(
@@ -259,6 +283,8 @@ function grid() {
       )
     )
   })
+  $('#pairCount').textContent = candidates.length
+  const pool = brand ? candidates.filter((p) => p.brand === brand) : candidates
   pool.sort((a, b) =>
     mode === 'sold'
       ? b.sold - a.sold
@@ -596,6 +622,7 @@ const actions = {
     input.oninput()
     input.focus()
   },
+  brandPick: (brand) => setFilter('brand', brand),
   filters: () => $('#filterDrawer').showModal(),
   doneFilters: () => $('#filterDrawer').close(),
   clearFilters: () => {
@@ -605,8 +632,7 @@ const actions = {
   unfilter: (name) => {
     if (name === 'q')
       return location.assign(path + '?' + new URLSearchParams([...params].filter(([k]) => k !== 'q')))
-    $('#filters').elements.namedItem(name).value = ''
-    $('#filters').dispatchEvent(new window.Event('change'))
+    setFilter(name, '')
   },
   wish: async (id) => {
     Object.assign(S, await run('wish', { id, remove: S.saved.includes(id) }))
@@ -764,13 +790,15 @@ async function init(next) {
   $('#app').innerHTML = header() + content + footer()
   count()
   grid()
-  if ($('#filters'))
+  if ($('#filters')) {
+    $('#sizePick').onchange = () => setFilter('size', $('#sizePick').value)
     $('#sortPick').onchange = $('#filters').onchange = () => {
       for (const [k, v] of Object.entries(vals($('#filters')))) v ? params.set(k, String(v)) : params.delete(k)
       params.set('sort', $('#sortPick').value)
       history.replaceState(null, '', (views[path] ? path : '/shop') + '?' + params + '#shop')
       grid()
     }
+  }
   if (!next && location.hash === '#faq' && $('#faq')) {
     $('#faq').open = true
     $('#faq').scrollIntoView()
