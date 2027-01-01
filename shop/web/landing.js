@@ -153,7 +153,12 @@ export function stockSpreads(inventory, stock, seen = [], pinned = []) {
   )
 }
 
-export function landing(S, { card, stock, href, photo, sizes, rotation }, directory = false, preview = false) {
+export function landing(
+  S,
+  { card, stock, href, photo, sizes, rotation, warehouseSection },
+  directory = false,
+  preview = false,
+) {
   const h = S.settings.homepage || {},
     active = (h.active ?? visible(h)) || preview
   const all = S.inventory.filter(stock)
@@ -350,6 +355,7 @@ export function landing(S, { card, stock, href, photo, sizes, rotation }, direct
       .filter((k) => !secondary.includes(k))
       .map((k) => '<section class="edition wrap" id="' + e(k) + '">' + parts[k] + '</section>')
       .join('') +
+    warehouseSection(true) +
     (supporting ? '<section class="wrap indexLinks">' + supporting + '</section>' : '')
   )
 }

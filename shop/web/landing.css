@@ -2334,8 +2334,27 @@ body #shop .catalogBar h1,
   max-width: 1640px;
   margin: auto;
   padding-block: clamp(40px, 5vw, 88px);
+  scroll-margin-top: 80px;
 }
-.warehouse h1 {
+.visit {
+  border-top: 1px solid var(--line);
+}
+.visitLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #23633a;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+}
+.visitLabel svg {
+  width: 18px;
+  height: 18px;
+}
+.warehouse h1,
+.visit h2 {
   font:
     800 clamp(33px, 4.7vw, 74px) / 1 Archivo,
     sans-serif;
@@ -2344,6 +2363,7 @@ body #shop .catalogBar h1,
   margin: 32px 0 20px;
 }
 .warehouse address {
+  line-height: 1.5;
   font-style: normal;
   font-size: clamp(16px, 1.15vw, 20px);
   font-weight: 700;
@@ -2359,9 +2379,6 @@ body #shop .catalogBar h1,
   align-items: center;
   gap: 18px 24px;
 }
-.warehouse figure {
-  margin: 0;
-}
 .warehouse iframe {
   display: block;
   width: 100%;
@@ -2369,17 +2386,13 @@ body #shop .catalogBar h1,
   border: 1px solid var(--line);
   background: var(--warm);
 }
-.warehouse figcaption {
-  font-size: 13px;
-  color: var(--muted);
-  margin-top: 8px;
-}
 @media (max-width: 800px) {
   .warehouse {
     grid-template-columns: 1fr;
     padding-block: 28px;
   }
-  .warehouse h1 {
+  .warehouse h1,
+  .visit h2 {
     font-size: clamp(33px, 10.8vw, 56px);
     margin-top: 24px;
   }

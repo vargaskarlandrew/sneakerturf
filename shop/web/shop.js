@@ -787,7 +787,7 @@ async function init(next) {
   else if (path === '/' || path === '/brands')
     content =
       (preview ? '<div class="notice">Draft preview · <a href="/admin#Homepage">Back to editor</a></div>' : '') +
-      landing(S, { card, stock, href, photo, sizes, rotation }, path === '/brands', preview)
+      landing(S, { card, stock, href, photo, sizes, rotation, warehouseSection }, path === '/brands', preview)
   else if (/^\/sneakers\/[a-z0-9-]+$/.test(path) && P(path.slice(-36))) content = product(P(path.slice(-36)))
   else if (['/bag', '/checkout'].includes(path)) content = bag()
   else content = await extraPage()
@@ -807,7 +807,7 @@ async function init(next) {
     $('#faq').open = true
     $('#faq').scrollIntoView()
   }
-  if (!next && ['#shop', '#footer'].includes(location.hash)) $(location.hash)?.scrollIntoView()
+  if (!next && ['#shop', '#footer', '#visit'].includes(location.hash)) $(location.hash)?.scrollIntoView()
   if ($('#savedAddresses')) {
     const addresses = await api('account/addresses')
     if (addresses.length) {
@@ -842,31 +842,32 @@ async function init(next) {
     if ($('#delivery')) await calculate()
   }
 }
-function warehousePage() {
-  const lot = 'Block 3, Lot 16'
-  const street = 'Sydney Street corner Bonn Street'
-  const area = 'Southplains Subdivision'
-  const city = 'Dasmariñas City, Cavite'
-  const maps =
-    'https://www.google.com/maps/search/?api=1&query=' +
-    encodeURIComponent([lot, street, area, city, 'Philippines'].join(', '))
-  // Show the area around Bonn Street without implying a verified entrance pin.
-  return `<section class="wrap warehouse">
-    <div><a href="/shop" class="link">← Shop sneakers</a>
-    <h1>Warehouse 2</h1>
-    <address>${lot}<br>${street}<br>${area}<br>${city}</address>
-    <p>Message us on Instagram to confirm pickup and get the exact pin before you visit.</p>
+function warehouseSection(home = false) {
+  // Google Maps place 0x3397d50066000a87:0x18ae27b09b25d0d7, Sneaker Turf Warehouse 2.
+  const pin = '14.3437622,120.9318104'
+  const directions = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(pin)
+  const embed =
+    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d483.180360639785!2d120.93181039999999!3d14.3437622!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3397d50066000a87%3A0x18ae27b09b25d0d7!2sSneaker%20Turf%20Warehouse%202!5e0!3m2!1sen!2sph!4v1798765943514!5m2!1sen!2sph'
+  return `<section class="wrap warehouse${home ? ' visit' : ''}" id="visit" aria-labelledby="visitTitle">
+    <div>
+    ${
+      home
+        ? `<div class="visitLabel">${icon('mappin')} Visit us · Warehouse 2</div>
+      <h2 id="visitTitle">See them<br>in person.</h2>`
+        : '<a href="/shop" class="link">← Shop sneakers</a><h1 id="visitTitle">Warehouse 2</h1>'
+    }
+    <address>Block 3, Lot 16, Southplains Subdivision<br>Sydney Street corner Bonn Street<br>Dasmariñas City, Cavite</address>
+    <p>Send us the pair and your US size on Instagram so we can confirm availability and a time to visit.</p>
     <div class="warehouseLinks">
-    <a class="dark instagramOrder" href="${e(maps)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ${icon('arrowupright')}</a>
+    <a class="dark instagramOrder" href="${e(directions)}" target="_blank" rel="noopener noreferrer">Get directions ${icon('arrowupright')}</a>
     <a class="link" href="${e(ig())}" target="_blank" rel="noopener noreferrer">Message on Instagram ↗</a>
     </div></div>
-    <figure><iframe title="Map of the Bonn Street area in Southplains Subdivision" referrerpolicy="no-referrer"
-      src="https://www.openstreetmap.org/export/embed.html?bbox=120.9289%2C14.3425%2C120.9352%2C14.3469&amp;layer=mapnik"></iframe>
-    <figcaption>Southplains Subdivision · Approximate area</figcaption></figure>
+    <iframe title="Sneaker Turf Warehouse 2 on Google Maps" loading="lazy" allowfullscreen
+      referrerpolicy="no-referrer" src="${embed}"></iframe>
   </section>`
 }
 async function extraPage() {
-  if (path === '/warehouse') return warehousePage()
+  if (path === '/warehouse') return warehouseSection()
   if (path === '/track') return tracking()
   if (['/account', '/activate'].includes(path)) return accountPage()
   if (path === '/request' || path.startsWith('/info/')) return information()
@@ -1330,7 +1331,7 @@ const instagramPolicies = {
     ],
     [
       'Who receives information',
-      'Hosting and email providers help us run the site and send requested messages. We share delivery details with the courier when arranging shipping. Opening the warehouse map connects to OpenStreetMap, and following the directions link opens Google Maps.',
+      'Hosting and email providers help us run the site and send requested messages. We share delivery details with the courier when arranging shipping. The homepage and warehouse page embed Google Maps. When the map loads, Google receives your IP address and browser information. Opening directions also takes you to Google Maps.',
     ],
     [
       'Storage and your choices',

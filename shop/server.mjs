@@ -27,7 +27,10 @@ export function application(pool, config) {
           formAction: ["'self'"],
           frameAncestors: ["'none'"],
           frameSrc: [
-            (req) => (req.url?.split('?')[0] === '/warehouse' ? 'https://www.openstreetmap.org' : "'none'"),
+            (req) =>
+              ['/', '/warehouse'].includes(req.url?.split('?')[0])
+                ? 'https://www.google.com/maps/embed'
+                : "'none'",
           ],
           upgradeInsecureRequests: local ? null : [],
         },
