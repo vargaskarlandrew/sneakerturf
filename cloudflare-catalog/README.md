@@ -12,6 +12,14 @@ This is a separate entry point for the Instagram storefront. It shares the Node 
 
 Run `npm run catalog:build` with the two public settings. Only `catalog-dist/` contains the publishable files. To check Cloudflare routing locally after the build, run `npx wrangler dev --local --config cloudflare-catalog/wrangler.jsonc --port 5197` from the repository root. Test direct navigation to `/shop`, `/warehouse` and a live sneaker link. Building or previewing does not publish anything.
 
+## Automatic production deployments
+
+Cloudflare Workers Builds tracks main for the sneakerturf-ph Worker. Preview builds are disabled. Node 24 installs dependencies with npm ci, runs the two focused test files below, then runs npm run catalog:build. The deployment command is:
+
+    npx wrangler deploy --config cloudflare-catalog/wrangler.jsonc --keep-vars
+
+The build uses the two public inventory settings stored in Cloudflare. Never commit their values. The build writes the Git commit SHA to catalog-dist/revision.txt. Check /revision.txt on the Worker and on https://sneakerturf-ph.pages.dev after a release. The Pages address forwards requests to the Worker and has a static fallback. A missing or different revision needs investigation. Check the live /shop inventory on both addresses.
+
 ## Replacing the existing catalog
 
 Use **`cloudflare-catalog/wrangler.jsonc`** from the repository root. This targets the existing [sneakerturf-ph Worker](https://sneakerturf-ph.vargaskarlandrew156-ed1.workers.dev/) with single-page application routing. The root `wrangler.jsonc` targets the same Worker with the **old** catalog. A bare `wrangler deploy` can restore the old site.
