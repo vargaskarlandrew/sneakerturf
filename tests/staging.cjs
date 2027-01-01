@@ -214,6 +214,44 @@ async function exercise(p, owner, lab, cat) {
   await p.goto('/shop?q=JH6208')
   await p.click('#grid article > a')
   await p.click('[data-act=size]:has-text("7.5W")')
+  if (!cat.manualCheckout) {
+    const before = await summary(owner)
+    const instagram = 'https://www.instagram.com/sneaker_turf/'
+    assert.equal(await p.getAttribute('.buy .instagramOrder', 'href'), instagram)
+    assert.equal(await p.locator('[data-act=buy]').count(), 0)
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text) => {
+            window.testCopy = text
+          },
+        },
+      }),
+    )
+    await p.click('[data-act=copyPairs]')
+    assert.match(await p.evaluate(() => window.testCopy), /JH6208.*US 7\.5W/)
+    await p.click('[data-act=add]')
+    await p.click('a[href="/bag"].cta')
+    await ready(p, '.handoff')
+    await fit(p, 'instagram-bag')
+    assert.equal(await p.getAttribute('.handoff .instagramOrder', 'href'), instagram)
+    await p.goto('/checkout')
+    await ready(p, '.handoff')
+    assert.equal(new URL(p.url()).pathname, '/bag')
+    assert.equal(await p.locator('#delivery,[data-act=checkout],[data-act=place]').count(), 0)
+    for (const action of ['quote', 'place']) await api(p, '/api/store/' + action, { manualCheckout: true }, 403)
+    const after = await summary(owner)
+    assert.deepEqual(
+      after.orders.map((x) => x.ref),
+      before.orders.map((x) => x.ref),
+    )
+    assert.equal(after.boxes.length, before.boxes.length)
+    await lab('reset')
+    await p.click('.testbar button')
+    await ready(p, '[name=tester]')
+    console.log('Instagram handoff, copy, bag, disabled checkout and logout passed')
+    return
+  }
   await p.click('[data-act=add]')
   await p.click('a[href="/bag"].cta')
   await ready(p, '#quote .totals')

@@ -163,7 +163,7 @@ export async function auth(d, path, b, config) {
   const address = email(b.email)
   let acc = await d.one('select * from accounts where email=$1', address)
   if (['signup', 'recover'].includes(path)) {
-    check(config.mail || config.local, 'Email setup is pending. Guest checkout remains available.', 503)
+    check(config.mail || config.local, 'Email setup is pending. Please contact the store.', 503)
     if (!acc && path === 'signup')
       acc = await d.one('insert into accounts(email,name) values($1,$2) returning *', address, str(b.name, 100))
     if (acc && !acc.member_id && (path === 'recover' || !acc.verified)) {

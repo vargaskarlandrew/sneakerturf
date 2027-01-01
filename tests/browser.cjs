@@ -27,8 +27,8 @@ async function check(engine, pool, password) {
     })
     return p
   }
-  const mobile = await page(390),
-    admin = await page(1250)
+  const mobile = await page(390)
+  let admin
   const fit = async (p) =>
     assert(
       await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -143,6 +143,8 @@ async function check(engine, pool, password) {
     await mobile.waitForSelector('h3:has-text("Under Review")')
     assert.equal(await mobile.locator('#holdClock').count(), 0)
     if (name === 'chromium') await mobile.screenshot({ path: 'audit-images/protected.png', fullPage: true })
+    // Open the admin context after closing the second shopper to keep WebKit at two contexts.
+    admin = await page(1250)
     await admin.goto('/admin')
     await admin.waitForSelector('#login')
     assert.equal(new URL(admin.url()).pathname, '/admin/login')
@@ -247,7 +249,7 @@ async function check(engine, pool, password) {
       'links',
     )
   } catch (e) {
-    for (const [i, p] of [mobile, admin].entries()) {
+    for (const [i, p] of [mobile, admin].filter(Boolean).entries()) {
       console.log(
         name,
         i,
@@ -309,7 +311,7 @@ async function check(engine, pool, password) {
     ])
     const { live } = await import('../shop/live.mjs')
     stream = live(pool)
-    server = application(pool, { local: true, origin, stream }).listen(5191, '127.0.0.1')
+    server = application(pool, { local: true, origin, stream, manualCheckout: true }).listen(5191, '127.0.0.1')
     for (const engine of [chromium, webkit]) await check(engine, pool, password)
   } finally {
     stream?.close()

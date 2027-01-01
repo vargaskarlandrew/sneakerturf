@@ -2131,3 +2131,85 @@ body #grid,
     margin-inline: var(--pad);
   }
 }
+
+.instagramOrder.dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  background: #111;
+  text-decoration: none;
+  min-height: 50px;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: center;
+}
+.instagramOrder.dark:hover {
+  background: #164c2e;
+}
+.instagramOrder svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.buy:has(.instagramOrder) {
+  grid-template-columns: 1.7fr 1fr;
+  margin-bottom: 10px;
+}
+.dmNote {
+  display: flex;
+  align-items: baseline;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #555;
+  margin: 0 0 24px;
+}
+.dmNote button {
+  font-size: 13px;
+  color: #111;
+  min-height: 32px;
+}
+.handoff .instagramOrder,
+.handoff button {
+  width: 100%;
+  margin-top: 10px;
+}
+.handoff p {
+  margin: 14px 0 8px;
+}
+.thumbs:empty {
+  display: none;
+}
+.handoff small {
+  display: block;
+  color: #555;
+  margin-top: 14px;
+}
+@media (max-width: 700px) {
+  .pdp:has(.instagramOrder) .gallery button {
+    height: min(90vw, 36svh);
+  }
+  .buy .instagramOrder.dark {
+    min-height: 48px;
+    font-size: 13px;
+    padding: 10px 6px;
+    gap: 4px;
+  }
+  .buy:has(.instagramOrder) {
+    margin-bottom: 0;
+  }
+  .buy:has(.instagramOrder) button {
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+  .dmNote {
+    display: block;
+  }
+  .dmNote span {
+    display: block;
+  }
+}

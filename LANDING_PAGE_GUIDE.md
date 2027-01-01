@@ -15,3 +15,9 @@ Sign in at /admin/login. Open **Homepage** in the sidebar. On a phone swipe the 
 The dedicated /shop page has a filter drawer with brand, availability, size, budget and category. Use the sort menu separately. Remove individual filters above the grid. Existing /#shop and filtered root links still work. /cart points to /bag. Product aliases redirect to /sneakers. Search accepts SKU, brand, product or colorway. Quick view leads to the product and available US sizes. A numeric US size is treated as men's, a W suffix as women's and other codes are grouped separately. Available-size and budget links exclude held and sold-out variants. The four budget bands use current per-pair prices after automatic markdowns, before vouchers or delivery. Empty groups intentionally show no results.
 
 New arrivals use product creation dates. Best sellers require at least three distinct products with completed paid web sales. Until then the page falls back to staff selections or featured products. The shop displays no fabricated ratings or scarcity. A full reset creates fresh test product IDs and timestamps, so test arrival order is illustrative.
+
+## Instagram orders
+
+The storefront defaults to Instagram ordering. The product and bag links open the Instagram profile in store settings, with @sneaker_turf as the fallback. Copying is optional. The customer pastes the message and sends it. A bag, copied message or profile visit does not create an order, reserve inventory or record a sale. Confirm availability in the conversation and record a completed sale through the existing staff workflow.
+
+The server redirects /checkout to /bag and refuses new web quotes and orders. Existing tracking and proof links remain active. The original flow is available for isolated regression testing by starting the server with STORE_MANUAL_CHECKOUT=true. The store availability setting alone cannot enable it.

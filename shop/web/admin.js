@@ -906,7 +906,7 @@ const stamp = (v) => (v ? new Date(Date.parse(v) + 8 * 3600000).toISOString().sl
 const hidden = (k, v) => '<input type="hidden" name="' + k + '" value="' + e(v) + '">'
 function settingsView() {
   const a = s.settings
-  return `<div class="cardbox"><h2>${a.open ? 'Checkout open' : 'Checkout paused'}</h2><p>${e(a.announcement)}</p>${btn('config', 'Edit store & availability', 'dark')}</div>
+  return `<div class="cardbox"><h2>${document.body.dataset.checkout === 'instagram' ? 'Instagram orders · Online checkout disabled' : a.open ? 'Checkout open' : 'Checkout paused'}</h2><p>${e(a.announcement)}</p>${btn('config', 'Edit store & availability', 'dark')}</div>
  <h2>Payment methods</h2><div class="tools">${methods.map((k) => btn('method', k + (a.payments.find((x) => x.type === k)?.active ? ' · On' : ' · Off'), 'outline', k)).join('')}</div>
  <h2>Shipping</h2>${btn('shipping', '+ Delivery rule', 'outline')}${table(
    ['Name', 'Type', 'Minimum', 'Fee', 'Status', ''],
@@ -933,7 +933,13 @@ Object.assign(actions, {
     formPanel(
       'Store settings',
       'config',
-      box('open', 'Accept new orders', a.open) +
+      box(
+        'open',
+        document.body.dataset.checkout === 'instagram'
+          ? 'Accept website orders if manual checkout is re-enabled'
+          : 'Accept new orders',
+        a.open,
+      ) +
         text('announcement', 'Announcement', a.announcement) +
         '<div class="fields">' +
         '<p>Prepaid reservations last 30 minutes. Submitted proofs are held until a decision.</p>' +

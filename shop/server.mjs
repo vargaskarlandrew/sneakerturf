@@ -11,6 +11,7 @@ import { adminActions } from './admin.mjs'
 import { dispatch, page, maintain } from './store.mjs'
 
 export function application(pool, config) {
+  config = { ...config, manualCheckout: config.manualCheckout ?? process.env.STORE_MANUAL_CHECKOUT === 'true' }
   const app = express()
   const { origin, local } = config
   app.disable('x-powered-by')
@@ -99,6 +100,7 @@ export function application(pool, config) {
       ?.slice(cookieName.length + 1)
   for (const [from, to] of Object.entries({
     '/cart': '/bag',
+    ...(!config.manualCheckout ? { '/checkout': '/bag' } : {}),
     '/contact': '/info/contact',
     '/about': '/info/about',
     '/faq': '/#faq',

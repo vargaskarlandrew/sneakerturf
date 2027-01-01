@@ -11,7 +11,7 @@ export const sections = {
   request: 'Request a pair',
   faq: 'FAQs',
 }
-export const faq = [
+const checkoutFaq = [
   [
     'How do I order?',
     'Choose a pair and an available US size. Review your bag, delivery method and final price before placing your order.',
@@ -49,6 +49,21 @@ export const faq = [
     'If pickup appears at checkout, choose it and wait for the Ready for Pickup update before travelling.',
   ],
 ]
+const instagramFaq = [
+  [
+    'How do I order?',
+    'Select a size, copy the pair details and choose Order on Instagram. Paste the details into a DM. For multiple pairs, copy your bag instead.',
+  ],
+  ['Does my bag reserve stock?', 'No. Message us on Instagram to confirm availability before paying.'],
+  ['How do I pay?', 'Our team will confirm the total and payment instructions in your Instagram conversation.'],
+  ['Is pickup available?', 'Ask us on Instagram about pickup or send your city for a delivery estimate.'],
+  [
+    'How can I follow up?',
+    'Reply in your Instagram conversation. For an earlier website order, use your private tracking link.',
+  ],
+  ...checkoutFaq.slice(6, 8),
+]
+export const faq = globalThis.document?.body?.dataset.checkout === 'manual' ? checkoutFaq : instagramFaq
 export const benefits = [
   'Authenticity',
   'Delivery',
@@ -159,7 +174,9 @@ export function landing(S, { card, stock, href, cheapest, photo, sizes }, direct
     .flatMap((p) => p.reviews.map((r) => ({ ...r, title: p.title })))
     .filter((r) => !h.reviews || h.reviews.includes(r.id))
   const perks = (h.benefits || benefits).filter((x) => x[1])
-  const questions = (h.faq || faq).filter((x) => x[1])
+  const questions = (h.faq || faq).filter(
+    (x) => x[1] && (S.manualCheckout || !/checkout|submit proof|place your order/i.test(x[1])),
+  )
   const editorial = h.featured?.length
     ? stars.filter((p) => p.images.length)
     : split

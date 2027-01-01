@@ -99,3 +99,10 @@ test('Private routes require the tester session, which expires after eight hours
   clock.mock.mockImplementation(() => now + 8 * 3600000)
   assert.equal((await call('/samples/sample-a.png', cookie)).statusCode, 401)
 })
+
+test('Disabled web checkout rejects direct quotes and orders independently of the client', async () => {
+  const { dispatch } = await import('../shop/store.mjs')
+  for (const action of ['quote', 'place']) {
+    await assert.rejects(dispatch({}, 'store', action, { manualCheckout: true }, {}), { status: 403 })
+  }
+})

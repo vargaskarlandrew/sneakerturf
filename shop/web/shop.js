@@ -263,6 +263,61 @@ function grid() {
     'No matches. Try another size or <a class="link" href="/request">request a pair</a>.',
   )
 }
+// Open the store profile directly. No order data or customer information goes into the URL.
+function instagramOrder() {
+  return `<a class="dark instagramOrder" href="${e(ig())}" target="_blank" rel="noopener noreferrer">Order on Instagram ${icon('arrowupright')}</a>`
+}
+function purchaseButtons(p) {
+  if (!stock(p)) return '<strong>Sold out</strong>'
+  if (S.manualCheckout) return btn('add', 'Add to bag', 'dark') + btn('buy', 'Buy now', 'cta')
+  return instagramOrder() + btn('add', 'Add to bag', 'cta')
+}
+function bagHandoff() {
+  const unavailable = S.items.some(({ variant, qty }) => !(V(variant)?.quantity >= qty))
+  const subtotal = S.items.reduce((sum, { variant, qty }) => sum + (V(variant)?.net || 0) * qty, 0)
+  return `</div><aside class="cardbox handoff"><h2>Order by DM</h2>
+  ${
+    unavailable
+      ? '<p>Update unavailable sizes or quantities before copying your bag.</p>'
+      : '<div class="headrow"><strong>Subtotal</strong><strong>' +
+        php(subtotal) +
+        '</strong></div><p>Copy your bag, then paste it into an Instagram message. We’ll confirm availability, shipping and the final price there.</p>' +
+        btn('copyPairs', 'Copy bag details', 'outline')
+  }
+  ${instagramOrder()}<small>Adding pairs to your bag doesn’t reserve stock.</small></aside></div></section>`
+}
+async function copyPairs() {
+  if (prod && !selected) return toast('Choose an available US size first.')
+  const items = prod ? [{ variant: selected, qty: 1 }] : S.items
+  const lines = items.map(({ variant, qty }) => {
+    const v = V(variant),
+      p = P(v?.shop_product)
+    if (!p || qty > v.quantity) throw Error('Update the unavailable pairs in your bag.')
+    return (
+      qty +
+      ' × ' +
+      caption(p).filter(Boolean).join(' · ') +
+      ' (' +
+      p.code +
+      ') · US ' +
+      v.size +
+      ' · ' +
+      php(v.net) +
+      ' each'
+    )
+  })
+  const message = ['Hi Sneaker Turf! Could you confirm availability and the total for:', ...lines].join('\n')
+  try {
+    await navigator.clipboard.writeText(message)
+    toast('Copied. Paste into a message on Instagram.')
+  } catch {
+    panel(
+      'Order details',
+      f('message', 'Copy and paste into Instagram', message, 'textarea', 'readonly') + instagramOrder(),
+    )
+    $('#panel textarea').select()
+  }
+}
 function product(p) {
   const currentSize = params.get('size')
   prod = p
@@ -292,13 +347,14 @@ function product(p) {
    )
    .join('')}</div>
  <small>W = women’s sizing</small>
- <div class="buy">${stock(p) ? btn('add', 'Add to bag', 'dark') + btn('buy', 'Buy now', 'cta') : '<strong>Sold out</strong>'}</div>
+ <div class="buy">${purchaseButtons(p)}</div>
+ ${!S.manualCheckout && stock(p) ? '<div class="dmNote">' + btn('copyPairs', 'Copy pair details', 'link') + '<span>Paste into your DM to confirm stock and delivery.</span></div>' : ''}
  <details><summary>Product details</summary>
  <p class="prose">${e(p.description)}</p>
  <p>${e(p.brand)} · ${e(p.code)} ${e(p.condition)}</p>
  <p class="quiet">${e(p.authenticity)} <a href="/info/authenticity">Authenticity policy</a></p>
- <div class="tools">${btn('inquire', 'Inquire on Instagram', 'link')}${btn('restock', 'Restock alert', 'link')}</div></details>
- <details><summary>Delivery &amp; returns</summary><p>Choose a delivery option at checkout to see the cost.</p><p><a href="/info/shipping">Delivery & pickup</a> · <a href="/info/returns">Returns</a></p></details>
+ <div class="tools">${S.manualCheckout || !stock(p) ? btn('inquire', 'Inquire on Instagram', 'link') : ''}${btn('restock', 'Restock alert', 'link')}</div></details>
+ <details><summary>Delivery &amp; returns</summary><p>${S.manualCheckout ? 'Choose a delivery option at checkout to see the cost.' : 'Message us on Instagram to confirm shipping or pickup.'}</p><p><a href="/info/shipping">Delivery & pickup</a> · <a href="/info/returns">Returns</a></p></details>
  <details class="reviews"><summary>Reviews${p.reviews.length ? ' (' + p.reviews.length + ')' : ''}</summary>${list(
    p.reviews.map((r) => '<p>' + r.rating + '/5' + ' · ' + e(r.body) + '</p>'),
    'No published reviews yet.',
@@ -334,7 +390,7 @@ function bag() {
   if (!S.items.length)
     return '<section class="paper"><h1>Your bag is empty</h1><a class="cta" href="/shop">Explore sneakers</a></section>'
   const checking = path === '/checkout'
-  return `<section class="wrap page"><h1>${checking ? 'Checkout' : 'Your bag'}</h1><div class="checkout ${checking ? 'placing' : ''}"><div>
+  const items = `<section class="wrap page"><h1>${checking ? 'Checkout' : 'Your bag'}</h1><div class="checkout ${checking ? 'placing' : ''}"><div>
  ${S.items
    .map(({ variant, qty }) => {
      const v = V(variant),
@@ -357,25 +413,30 @@ function bag() {
    })
    .join('')}
  ${checking ? '<a class="link" href="/bag">Edit bag</a>' : '<a class="link" href="/shop">Continue shopping</a>'}
- <form id="delivery">${
-   checking
-     ? '<h2>Contact details</h2>' +
-       (S.me
-         ? '<div id="savedAddresses"></div>'
-         : '<p>Guest checkout · <a class="link" href="/account">Sign in</a></p>') +
-       '<div id="addressFields">' +
-       addrFields() +
-       '</div>'
-     : '<h3>Estimate delivery</h3>' +
-       select('region', 'Area', [
-         ['', 'Select area'],
-         ['NCR', 'Metro Manila'],
-         ['Other', 'Provincial'],
-       ]) +
-       f('city', 'City (same-day options)', '', 'text', '')
- }
+`
+  if (!S.manualCheckout) return items + bagHandoff()
+  return (
+    items +
+    `<form id="delivery">${
+      checking
+        ? '<h2>Contact details</h2>' +
+          (S.me
+            ? '<div id="savedAddresses"></div>'
+            : '<p>Guest checkout · <a class="link" href="/account">Sign in</a></p>') +
+          '<div id="addressFields">' +
+          addrFields() +
+          '</div>'
+        : '<h3>Estimate delivery</h3>' +
+          select('region', 'Area', [
+            ['', 'Select area'],
+            ['NCR', 'Metro Manila'],
+            ['Other', 'Provincial'],
+          ]) +
+          f('city', 'City (same-day options)', '', 'text', '')
+    }
  <div id="methods"></div><div id="payments"></div></form></div>
  <aside class="cardbox"><h2>Order summary</h2><details ${voucher ? 'open' : ''}><summary>Have a voucher?</summary><form id="voucher">${f('code', 'Voucher code', voucher, 'text', '')}${submit('Apply code')}</form></details><div id="quote"></div><div id="proceed"></div></aside></div></section>`
+  )
 }
 let version = 0
 async function calculate() {
@@ -464,6 +525,7 @@ async function change(id, delta, swap) {
   location.reload()
 }
 const actions = {
+  copyPairs,
   logout,
   refresh: () => location.reload(),
   close: () => $('#panel').close(),
@@ -712,10 +774,11 @@ async function init(next) {
       }
     }
   }
-  if ($('#delivery')) {
-    $('#delivery').onchange = (ev) => {
-      if (['shipping', 'region', 'city', 'payment'].includes(ev.target.name)) calculate()
-    }
+  if (path === '/bag' || $('#delivery')) {
+    if ($('#delivery'))
+      $('#delivery').onchange = (ev) => {
+        if (['shipping', 'region', 'city', 'payment'].includes(ev.target.name)) calculate()
+      }
     /** @type {NodeListOf<HTMLSelectElement>} */
     const sizeFields = document.querySelectorAll('select[data-from]')
     sizeFields.forEach(
@@ -726,7 +789,7 @@ async function init(next) {
             toast(err.message)
           })),
     )
-    await calculate()
+    if ($('#delivery')) await calculate()
   }
 }
 async function extraPage() {
@@ -778,7 +841,7 @@ async function tracking() {
   if (!secret())
     return paper(
       'Track an order',
-      '<p>Paste the private link provided after checkout. Keep it confidential.</p><form id="track">' +
+      '<p>Paste your existing order tracking link. Keep it confidential.</p><form id="track">' +
         f('url', 'Tracking link', '', 'url') +
         submit('View order') +
         '</form>',
@@ -1104,6 +1167,16 @@ function information() {
   const key = path.slice(6)
   if (!Object.hasOwn(pages, key)) return paper('Page not found', '<a href="/">Back to shop</a>')
   const a = S.settings
+  const dmInfo = {
+    order:
+      'Select your size and copy the pair details. For multiple pairs, add them to your bag and copy the bag details. Choose Order on Instagram and paste the details into a DM. We’ll confirm stock, delivery and payment there.',
+    payment:
+      'Message us on Instagram to confirm availability, your total and payment instructions before sending money.',
+    shipping: 'Send your city or municipality by Instagram DM for delivery fees and pickup options.',
+    faq: 'Does my bag reserve a pair?\nNo. Please message us to confirm availability.\n\nHow do I follow up?\nContinue the conversation on Instagram. For an earlier website order, use your private tracking link.',
+  }
+  if (!S.manualCheckout && Object.hasOwn(dmInfo, key))
+    return paper(pages[key], '<p class="prose">' + e(dmInfo[key]) + '</p>' + instagramOrder())
   const defaults = {
     about:
       'Sneaker Turf PH is a sneaker retailer based in Dasmariñas City, Cavite. Browse the available styles and sizes, or send a request for a pair you can’t find.',
