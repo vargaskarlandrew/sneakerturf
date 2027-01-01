@@ -22,7 +22,9 @@ import {
   fileField,
   errorView,
 } from './shared.js'
-import { caption, landing, budgets, inBudget } from './landing.js'
+import { caption, landing, budgets, inBudget, nextSpread, spreadContent } from './landing.js'
+// Older storefront HTML can still be open while the new client rolls out.
+if (!document.documentElement.dataset.theme) await import('./theme.js')
 const trial = document.body.classList.contains('trial')
 const run = (action, b) => api('store/' + action, b)
 const path = location.pathname
@@ -55,16 +57,92 @@ const remember = (k, l) => {
     localStorage.setItem(k, JSON.stringify(l))
   } catch {}
 }
-// Keep one snapshot per document. Catalog refreshes must not advance the rotation.
+// Pin the current slide during stock sync. Only the timer or a fresh visit advances it.
 const rotation = {
   seen: localList('turf.spreads'),
+  paused: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   pinned: [],
   show(ids) {
     if (ids.every((id) => this.pinned.includes(id))) return
     this.pinned = ids
     const prior = localList('turf.spreads').filter((id) => !ids.includes(id))
-    remember('turf.spreads', [...prior, ...ids].slice(-100))
+    this.seen = [...prior, ...ids].slice(-100)
+    remember('turf.spreads', this.seen)
   },
+}
+let stopRotation = () => {}
+function startRotation() {
+  stopRotation()
+  const toggle = $('.rotationToggle')
+  if (!toggle) return
+  const slide = $('.collectionSlide')
+  const unavailable = new Set()
+  let visible = false
+  let timer
+  const updateButton = () => {
+    const label = rotation.paused ? 'Play rotation' : 'Pause rotation'
+    toggle.setAttribute('aria-label', label)
+    toggle.title = label
+    toggle.innerHTML = rotation.paused
+      ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2 18 10 5 18Z"/></svg>'
+      : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg>'
+  }
+  function schedule() {
+    clearTimeout(timer)
+    if (!visible || document.hidden || rotation.paused || slide.matches(':focus-within') || !slide.isConnected)
+      return
+    const next = nextSpread(
+      S.inventory.filter((p) => !unavailable.has(p.id)),
+      stock,
+      rotation.seen,
+      rotation.pinned,
+    )
+    if (!next) {
+      toggle.hidden = true
+      return
+    }
+    // Load both photos off screen. A slow network should never expose a blank slide.
+    const pending = document.createElement('div')
+    pending.innerHTML = spreadContent(next, href)
+    const photos = Array.from(pending.querySelectorAll('img'))
+    timer = setTimeout(() => {
+      if (!slide.isConnected) return
+      photos.forEach((img, i) => {
+        if (img.complete && !img.naturalWidth) unavailable.add(next.photos[i].id)
+      })
+      if (
+        !$('#panel').open &&
+        !slide.matches(':active') &&
+        photos.every((img) => img.naturalWidth && img.complete)
+      ) {
+        slide.replaceChildren(...Array.from(pending.childNodes))
+        rotation.show(next.photos.map((p) => p.id))
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          photos.forEach((img) => img.animate({ opacity: [0.65, 1] }, 350))
+        }
+      }
+      schedule()
+    }, 5000)
+  }
+  toggle.onclick = () => {
+    rotation.paused = !rotation.paused
+    updateButton()
+    schedule()
+  }
+  updateButton()
+  const observer = new window.IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    schedule()
+  })
+  observer.observe(slide)
+  slide.addEventListener('focusin', () => clearTimeout(timer))
+  slide.addEventListener('focusout', () => window.queueMicrotask(schedule))
+  document.addEventListener('visibilitychange', schedule)
+  stopRotation = () => {
+    clearTimeout(timer)
+    observer.disconnect()
+    document.removeEventListener('visibilitychange', schedule)
+  }
 }
 function responsive(url, extra) {
   const v = S?.inventory.flatMap((p) => p.variants).find((v) => v.image_url === url)
@@ -118,7 +196,7 @@ const nav = () =>
       ([to, title]) => '<a href="' + to + '" ' + (to === path ? 'aria-current="page"' : '') + '>' + title + '</a>',
     )
     .join('')
-const search = (p) => [p.title, p.brand, p.code, p.colorway, p.category].join(' ').toLowerCase()
+const search = (p) => [p.title, p.brand, p.code, p.colorway, p.category, caption(p)[0]].join(' ').toLowerCase()
 const matches = (p, q) =>
   q
     .toLowerCase()
@@ -133,7 +211,12 @@ function header() {
   const notice = a.announcement
   return `${S.local || notice ? '<div class="notice">' + (S.local ? '<b>LOCAL PREVIEW</b>' : '') + e(notice ? a.announcement : '') + '</div>' : ''}
  <header class="wrap">${ctl('menu', 'menu', 'Menu')}<nav id="shopnav">${nav()}</nav>${logo}
- <div class="actions"><button type="button" data-act="search" aria-label="Search sneakers">${icon('search')}<span>Search</span></button>
+ <div class="actions">
+ <button type="button" class="themeToggle" aria-label="Dark mode" aria-pressed="${document.documentElement.dataset.theme === 'dark'}" title="Toggle dark mode">
+   <svg class="moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/></svg>
+   <svg class="sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+ </button>
+ <button type="button" data-act="search" aria-label="Search sneakers">${icon('search')}<span>Search</span></button>
  <a class="account" href="/account">Account</a>
  <a href="/bag" aria-label="Shopping bag" class="bagLink">${icon('shoppingbag')}<span>Bag</span><sup id="count"></sup></a></div></header>`
 }
@@ -792,6 +875,7 @@ async function init(next) {
   else if (['/bag', '/checkout'].includes(path)) content = bag()
   else content = await extraPage()
   $('#app').innerHTML = header() + content + footer()
+  if (path === '/') startRotation()
   count()
   grid()
   if ($('#filters')) {
@@ -1319,7 +1403,7 @@ const instagramPolicies = {
   privacy: [
     [
       'Browsing and saved items',
-      'Sneaker Turf PH uses a session cookie to remember your bag, wishlist and sign-in. The guest cookie lasts up to 90 days. Your browser also stores recently viewed and featured pairs. You can clear these in your browser settings.',
+      'Sneaker Turf PH uses a session cookie to remember your bag, wishlist and sign-in. The guest cookie lasts up to 90 days. Your browser also stores your light or dark mode preference and recently viewed and featured pairs. You can clear these in your browser settings.',
     ],
     [
       'Optional features',

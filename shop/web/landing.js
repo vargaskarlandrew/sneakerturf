@@ -153,6 +153,23 @@ export function stockSpreads(inventory, stock, seen = [], pinned = []) {
   )
 }
 
+// Prefer another model. With one model left, rotate its other available colors.
+export function nextSpread(inventory, stock, seen, current) {
+  const choices = stockSpreads(inventory, stock, seen)
+  return (
+    choices.find((group) => !group.items.some(({ p }) => current.includes(p.id))) ||
+    choices.find((group) => group.photos.some((p) => !current.includes(p.id)))
+  )
+}
+
+export function spreadContent(split, href) {
+  const title = split.model.replace(/^Adidas (?=Adizero )/, '')
+  const query = new URLSearchParams({ q: title, availability: 'stock' })
+  return `${split.photos.map((p) => '<a class="campaignPhoto" href="' + href(p) + '"><img alt="' + e(p.title) + '" fetchpriority="high" src="' + e(p.images[0]) + '"></a>').join('')}
+    <div class="collectionTitle"><h1 id="collectionName" class="${title.length >= 15 ? 'long' : ''}">${e(title)}</h1>
+    <a href="/shop?${e(query.toString())}">Shop the collection ${icon('arrowupright')}</a></div>`
+}
+
 export function landing(
   S,
   { card, stock, href, photo, sizes, rotation, warehouseSection },
@@ -191,13 +208,11 @@ export function landing(
   const spreads = stockSpreads(all, stock, rotation.seen, rotation.pinned)
   const split = !(custom && (selected || h.desktop || h.mobile || h.headline || h.subtitle || label)) && spreads[0]
   if (split && !preview) rotation.show(split.photos.map((p) => p.id))
-  const title = split ? split.model.replace(/^Adidas (?=Adizero )/, '') : ''
-  const query = new URLSearchParams({ q: title, availability: 'stock' })
+  const rotating = split && !preview && (spreads.length > 1 || split.items.length > 2)
   const hero = split
     ? `<section class="cover split" aria-labelledby="collectionName">
-    ${split.photos.map((p) => '<a class="campaignPhoto" href="' + href(p) + '"><img alt="' + e(p.title) + '" fetchpriority="high" src="' + e(p.images[0]) + '"></a>').join('')}
-    <div class="collectionTitle"><h1 id="collectionName" class="${title.length >= 15 ? 'long' : ''}">${e(title)}</h1>
-    <a href="/shop?${e(query.toString())}">Shop the collection ${icon('arrowupright')}</a></div>
+    <div class="collectionSlide">${spreadContent(split, href)}</div>
+    ${rotating ? '<button type="button" class="rotationToggle" aria-label="Pause rotation"></button>' : ''}
   </section>`
     : `<section class="cover ${large === '/assets/vomero.webp' ? 'field' : ''} ${small !== large ? 'mobileArtwork' : ''}">
   ${large ? '<a class="campaignPhoto" href="' + e(target) + '"><picture><source media="(max-width:700px)" srcset="' + e(small) + '"><img alt="' + e(pair.title) + '" fetchpriority="high" src="' + e(large) + '"></picture></a>' : ''}

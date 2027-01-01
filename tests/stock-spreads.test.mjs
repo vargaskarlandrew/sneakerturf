@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { stockSpreads } from '../shop/web/landing.js'
+import { nextSpread, stockSpreads } from '../shop/web/landing.js'
 
 const shoe = (id, title, qty) => ({ id, code: id, brand: 'Adidas', title, qty, images: [id + '.webp'] })
 const red = shoe('KK3677', 'Adizero Evo SL Ruby', 1)
@@ -41,4 +41,25 @@ test('A new two-color model can enter the rotation without a SKU mapping', () =>
     ),
     ['A', 'B'],
   )
+})
+
+test('The next slide favors a different model, then fresh colors when it returns', () => {
+  const current = first(pairs)
+  const next = nextSpread(pairs, stock, current, current).photos.map((p) => p.id)
+  assert.deepEqual(next, [green.id, tan.id])
+  const seen = [...current, ...next]
+  assert.deepEqual(
+    nextSpread(pairs, stock, seen, next).photos.map((p) => p.id),
+    [black.id, white.id],
+  )
+  assert.equal(nextSpread([green, tan], stock, next, next), undefined)
+  assert.ok(nextSpread([red, blue, white], stock, current, current).photos.includes(white))
+})
+
+test('Sold-out and missing photos cannot advance the banner to an incomplete collection', () => {
+  const current = [red.id, blue.id]
+  const choose = (candidate) => nextSpread([red, blue, green, candidate], stock, current, current)
+  assert.equal(choose({ ...tan, qty: 0 }), undefined)
+  assert.equal(choose({ ...tan, images: [] }), undefined)
+  assert.equal(choose(tan).model, 'Adidas Samba')
 })

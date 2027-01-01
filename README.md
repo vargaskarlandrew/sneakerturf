@@ -2,7 +2,7 @@
 
 ## Instagram storefront
 
-The redesigned storefront runs as a separate Node service. Follow the [Instagram deployment guide](shop/RELEASE.md). Keep `STORE_MANUAL_CHECKOUT=false`. Shoppers copy their selected pairs and message @sneaker_turf, while staff continue recording sales in the Hub. The homepage rotates in-stock sneakers across visits. The Warehouse 2 map is on the homepage at `/#visit` and at `/warehouse`.
+The redesigned storefront runs as a separate Node service. Follow the [Instagram deployment guide](shop/RELEASE.md). Keep `STORE_MANUAL_CHECKOUT=false`. Shoppers copy their selected pairs and message @sneaker_turf, while staff continue recording sales in the Hub. The homepage rotates in-stock sneaker collections every five seconds while visible, with a pause button. The header theme switch remembers light or dark mode in the browser and defaults to the device preference. The Warehouse 2 map is on the homepage at `/#visit` and at `/warehouse`.
 
 For a local sample storefront, run `npm run shop:demo` after `npm ci` with Node 24. Open [the sample shop](http://127.0.0.1:5193/shop) without a tester login. This loopback-only preview uses bundled photos and temporary sample stock. It never reads live inventory. Stop with Ctrl+C. The private staging server keeps its separate login.
 
