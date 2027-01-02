@@ -1,5 +1,11 @@
 # Storefront analytics
 
+## Keeping both Hub reports live
+
+Deploy the Hub from current GitHub main at repository root using Node 24, npm ci and npm run build. Publish dist only. The build checks the bundled Sales Analytics and Storefront Analytics features and runs both suites against local fixtures. An administrator can verify /#reports and /#storefront. Staff accounts should not see either report. Sales Analytics uses existing non-voided sales and expenses. It needs no additional migration.
+
+The production catalog uses one manual Cloudflare beacon. Keep CF_WEB_ANALYTICS_TOKEN in the Worker build environment, leave automatic injection off, and use npm run catalog:build with the redesigned Worker configuration below. Keep the current Pages bridge and CATALOG binding in place for Hub-only releases. Check /revision.txt, the shop and the legacy redirect after Worker builds. Never redeploy an older Hub checkout to publish catalog-only changes.
+
 ## Local review
 
 Use Node 24 and npm ci. Supply the public catalog settings described in [catalog setup](cloudflare-catalog/README.md). Run `npm run analytics:preview`. Open [the local Hub](http://127.0.0.1:5198/) and select **Try local catalog**. Pick a size filter, open a product, save it, and add it to your bag. Refocus or refresh the report. The catalog uses public stock and photos. Sample traffic and new test events stay in a temporary PostgreSQL database in memory. Restarting the preview resets it. The Cloudflare beacon is excluded. Other Hub tabs are disabled in this preview.
