@@ -10,7 +10,9 @@ This is a separate entry point for the Instagram storefront. It shares the Node 
 
 ## Static build
 
-Run `npm run catalog:build` with the two public settings. Only `catalog-dist/` contains the publishable files. To check Cloudflare routing locally after the build, run `npx wrangler dev --local --config cloudflare-catalog/wrangler.jsonc --port 5197` from the repository root. Test direct navigation to `/shop`, `/warehouse` and a live sneaker link. Building or previewing does not publish anything.
+For the paired dashboard and catalog preview, analytics migration, and Cloudflare setup, see [Storefront analytics](../STOREFRONT_ANALYTICS.md).
+
+Run `npm run catalog:build` with the two public settings. Only `catalog-dist/` contains the publishable files. For manual production builds, follow the [revision and release steps](../STOREFRONT_ANALYTICS.md#before-the-production-release). To check Cloudflare routing locally after the build, run `npx wrangler dev --local --config cloudflare-catalog/wrangler.jsonc --port 5197` from the repository root. Test direct navigation to `/shop`, `/warehouse` and a live sneaker link. Building or previewing does not publish anything.
 
 ## Automatic production deployments
 

@@ -1,0 +1,432 @@
+#storefront {
+  color: #182e30;
+  font-size: 13px;
+  --ink: #193e39;
+  --line: #e0e9e6;
+  --muted: #607673;
+}
+#storefront button,
+#storefront select {
+  font-size: 12px;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+}
+.sfTitle,
+.sfToolbar,
+.sfRange,
+.sfHead,
+.sfFoot,
+.sfBar > div:first-child,
+.sfCards button > span,
+.sfShoe,
+.sfTitle .primary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sfTitle,
+.sfHead,
+.sfBar > div:first-child,
+.sfCards button > span {
+  justify-content: space-between;
+}
+.sfTitle p,
+#storefront .sfNote {
+  margin: 3px 0 0;
+  color: var(--muted);
+}
+.sfTitle .primary {
+  text-decoration: none;
+  color: white;
+  white-space: nowrap;
+}
+.sfToolbar {
+  margin: 23px 0 17px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sfRange {
+  gap: 1px;
+  padding: 3px;
+  background: #e8eeec;
+  border-radius: 9px;
+}
+.sfRange button {
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 16px;
+}
+.sfRange button[aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 1px 4px #1d38371a;
+}
+.sfToolbar strong {
+  font-size: 11px;
+  color: #805316;
+  background: #fff4d7;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.sfToolbar small {
+  margin-left: auto;
+  color: var(--muted);
+}
+#sfRefresh,
+.sfHead select {
+  width: auto;
+  background: white;
+  border: 1px solid #d7e2df;
+  border-radius: 8px;
+  padding: 8px;
+}
+#sfRefresh {
+  display: grid;
+  place-items: center;
+}
+#sfRefresh:disabled svg {
+  opacity: 0.4;
+}
+.sfCards,
+.sfGrid {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.sfCards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sfCards button,
+.sfGrid section {
+  padding: 21px;
+  border-radius: 13px;
+  background: white;
+  border: 1px solid var(--line);
+  min-width: 0;
+  text-align: left;
+}
+.sfCards button:hover {
+  border-color: #98bcb1;
+}
+#storefront .sfCards button[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.sfCards button > span {
+  color: #536967;
+}
+.sfCards strong {
+  display: block;
+  font:
+    800 30px Manrope,
+    sans-serif;
+  letter-spacing: -0.04em;
+  margin: 10px 0 7px;
+}
+.sfCards small,
+.sfBar small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.sfCards b {
+  color: #137451;
+  margin-right: 3px;
+}
+.sfCards b.sfDown {
+  color: #ad4932;
+}
+.sfCards button[aria-pressed='true'] :is(span, small) {
+  color: #d3e8e0;
+}
+.sfCards button[aria-pressed='true'] :is(svg, b) {
+  color: #c0ec82;
+}
+.sfGrid {
+  grid-template-columns: minmax(0, 1.85fr) minmax(260px, 1fr);
+}
+.sfGrid section {
+  display: flex;
+  flex-direction: column;
+}
+.sfGrid h2 {
+  font-size: 17px;
+  margin: 0;
+}
+#storefront .sfNote {
+  font-size: 12px;
+  margin: 5px 0 12px;
+}
+.sfBar {
+  margin: 9px 0;
+  font-weight: 600;
+}
+.sfBar small {
+  display: inline-block;
+  width: 38px;
+  text-align: right;
+}
+.sfBar > div:last-child {
+  margin-top: 7px;
+  height: 6px;
+  border-radius: 4px;
+  background: #edf3f0;
+}
+.sfBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #38846a;
+}
+.sfFoot {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin-top: auto;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 10px 20px;
+}
+.sfFoot b {
+  color: var(--ink);
+}
+.sfChart {
+  height: 174px;
+  margin: 12px 18px 44px 36px;
+  position: relative;
+  flex-grow: 1;
+}
+.sfChart svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  overflow: visible;
+}
+.sfLine {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed #e3ebe6;
+}
+.sfLine small,
+.sfAxis small {
+  position: absolute;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--muted);
+}
+.sfLine small {
+  right: calc(100% + 10px);
+  top: -7px;
+}
+.sfAxis small {
+  transform: translateX(-50%);
+  top: calc(100% + 12px);
+}
+.sfPoint {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1b735a;
+  border: 2px solid white;
+  transform: translate(-50%, -50%);
+}
+.sfPoint > span {
+  display: none;
+  position: absolute;
+  bottom: 15px;
+  white-space: nowrap;
+  padding: 8px;
+  background: var(--ink);
+  color: white;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.sfPoint:is(:focus, :hover) {
+  box-shadow: 0 0 0 5px #458a6e33;
+  z-index: 1;
+}
+.sfPoint:is(:focus, :hover) > span {
+  display: block;
+}
+.sfGrid table :is(td, th) {
+  text-align: right;
+  padding: 11px 5px;
+}
+.sfGrid table :is(td, th):first-child {
+  text-align: left;
+}
+.sfGrid th {
+  color: var(--muted);
+}
+.sfShoe img {
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.sfShoe b {
+  white-space: normal;
+  min-width: 120px;
+}
+#sfMore {
+  margin: 10px auto 0;
+}
+@media (max-width: 1150px) {
+  .sfGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sfCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sfFoot {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 800px) {
+  .sfTitle {
+    flex-wrap: wrap;
+  }
+  .sfTitle h1 {
+    font-size: 26px;
+  }
+  .sfTitle .primary {
+    padding: 8px 12px;
+  }
+  .sfCards,
+  .sfGrid {
+    gap: 10px;
+  }
+  .sfGrid section,
+  .sfCards button {
+    padding: 14px;
+  }
+  .sfCards button > span {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .sfCards small {
+    font-size: 10px;
+  }
+  .sfCards strong {
+    font-size: 25px;
+  }
+  .sfTitle p {
+    font-size: 12px;
+  }
+  .sfRange button {
+    padding: 8px 10px;
+  }
+  .sfToolbar {
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .sfToolbar strong {
+    order: 3;
+  }
+  .sfGrid h2 {
+    font-size: 15px;
+  }
+  .sfChart {
+    margin-left: 29px;
+    margin-right: 13px;
+  }
+  .sfAxis small {
+    font-size: 9px;
+  }
+  .sfHead select {
+    width: auto;
+    padding: 7px;
+    font-size: 11px;
+  }
+  .sfPoint {
+    width: 8px;
+    height: 8px;
+  }
+}
+@media (max-width: 500px) {
+  .sfToolbar small {
+    order: 4;
+  }
+  .sfToolbar strong {
+    flex-basis: auto;
+  }
+  .sfRange {
+    margin-right: auto;
+  }
+  .sfToolbar:has(strong) strong {
+    order: 3;
+  }
+  .sfToolbar:has(strong) small {
+    order: 4;
+  }
+  .sfChart {
+    height: 145px;
+  }
+  .sfAxis small:nth-child(even):not(:last-child) {
+    display: none;
+  }
+}
+
+@media (max-width: 540px) {
+  .sfGrid table,
+  .sfGrid tbody {
+    display: block;
+  }
+  .sfGrid thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sfGrid tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--line);
+    padding: 12px 0;
+  }
+  .sfGrid table td {
+    display: block;
+    text-align: center;
+    border: 0;
+    padding: 4px 0;
+  }
+  .sfGrid td:first-child {
+    grid-column: 1/-1;
+    margin-bottom: 5px;
+  }
+  .sfGrid table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 10px;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 3px;
+  }
+  .sfGrid .tablewrap {
+    overflow: visible;
+  }
+  .sfHead select {
+    max-width: 48%;
+  }
+}
+@media (max-width: 365px) {
+  .sfToolbar button[data-days] {
+    padding: 8px;
+  }
+  .sfCards button {
+    padding: 10px;
+  }
+  .sfCards svg {
+    display: none;
+  }
+  .sfChart {
+    margin-left: 25px;
+  }
+  .sfPoint {
+    width: 7px;
+    height: 7px;
+  }
+}

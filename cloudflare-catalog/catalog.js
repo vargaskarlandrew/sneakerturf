@@ -1,4 +1,5 @@
-/* global __PUBLIC_FEED__ */
+/* global __PUBLIC_FEED__, __LOCAL_ANALYTICS__ */
+import { storefrontTracker } from './analytics.js'
 import {
   $,
   esc as e,
@@ -38,6 +39,20 @@ const S = {
   items: [],
 }
 let selected, prod
+const track = storefrontTracker(__PUBLIC_FEED__, __LOCAL_ANALYTICS__)
+// Count one product view per document, even on stock refreshes or cross-tab updates.
+let viewedProduct = false
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a.instagramOrder')
+  if (link?.href === instagram) track('instagram', prod?.id || '')
+  const sizeLink = event.target.closest('.sizeRow a')
+  if (sizeLink) track('filter', new URL(sizeLink.href).searchParams.get('size'))
+})
+document.addEventListener('change', (event) => {
+  if (event.target.matches('#sizePick, #filters select[name=size]') && event.target.value) {
+    track('filter', event.target.value)
+  }
+})
 const warehouseSection = (home) => warehouseMap(home, instagram)
 const href = (p) => '/sneakers/' + encodeURIComponent(p.id)
 const photo = (url, title, extra = 'loading="lazy"') =>
@@ -261,6 +276,10 @@ function grid() {
 }
 
 function product(p) {
+  if (!viewedProduct) {
+    track('product', p.id)
+    viewedProduct = true
+  }
   const currentSize = params.get('size')
   prod = p
   selected = variants(p).find((v) => v.size === currentSize)?.id || ''
@@ -423,6 +442,7 @@ const actions = {
   },
 
   wish(id) {
+    if (!S.saved.includes(id)) track('wishlist', id)
     S.saved = S.saved.includes(id) ? S.saved.filter((x) => x !== id) : [...S.saved, id]
     remember(savedKey, S.saved)
     document
@@ -456,6 +476,7 @@ const actions = {
   add() {
     if (!V(selected)) return toast('Choose an available US size first.')
     if (!S.items.includes(selected)) {
+      track('bag', V(selected).product)
       S.items.push(selected)
       remember(bagKey, S.items)
       count()

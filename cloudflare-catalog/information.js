@@ -108,6 +108,10 @@ const instagramPolicies = {
   ],
   privacy: [
     [
+      'Storefront analytics',
+      'We count page visits, referral categories, screen sizes, product views, size filters, saves, bag additions and Instagram button clicks to understand what shoppers need. Our inventory dashboard stores daily totals without visitor IDs, search text or message contents. Cloudflare Web Analytics also measures traffic and page performance.',
+    ],
+    [
       'Browsing and saved items',
       'Your bag, wishlist, theme and recently seen sneakers are saved in this browser. Clear site data to remove them. We don’t require an account or collect payment details here.',
     ],
