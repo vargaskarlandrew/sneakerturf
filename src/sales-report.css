@@ -1,0 +1,39 @@
+#sr{min-width:0;color:#183634}
+#sr .sr-head,#sr-modes,#sr form:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+#sr .sr-head{justify-content:space-between}
+#sr button{background:white;border:1px solid #d9e3df;border-radius:9px;padding:10px 14px;color:#1d403d;font-weight:700;font-size:13px}
+#sr button:hover{border-color:#238874}
+#sr button[aria-pressed=true],#sr-export:not(:disabled),#sr form button{background:#153e39;color:white}
+#sr button:disabled{opacity:.5}
+#sr .sr-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr));gap:12px}
+#sr .sr-cards>*{background:white;border:1px solid #dce6e1;border-radius:14px;text-align:left;padding:20px;font-size:13px;font-weight:700;overflow-wrap:anywhere}
+#sr strong{display:block;font-size:clamp(20px,2vw,29px);letter-spacing:-.04em;margin:10px 0}
+#sr small{font-weight:500;opacity:.85}
+#sr .panel{margin-top:18px;min-width:0}
+#sr p{font-size:13px;margin:12px 0}
+#sr output{font-size:14px;font-weight:700}
+#sr .sr-scroll{overflow:auto;margin:18px 0 6px}
+#sr .sr-plot{height:210px;display:flex;position:relative;background:repeating-linear-gradient(to top,#e6efec 0 1px,transparent 1px 25%)}
+#sr .sr-plot:before{content:'';position:absolute;width:100%;bottom:var(--base);border-top:1px solid #879e99}
+#sr .sr-plot button{position:relative;flex:1;padding:0;background:transparent;border:0;border-radius:0}
+#sr .sr-plot button:is(:hover,:focus){background:#cfe3db66;outline-offset:-2px}
+#sr i{position:absolute;width:36%;max-width:44px;right:51%;background:#217961;border-radius:3px}
+#sr i.prior{left:51%;background:#dda66c}
+#sr form label{min-width:0}
+#sr form input{max-width:100%}
+.shell:has(#sr) .sidebar{overflow-y:auto;max-height:100dvh}
+@media(max-width:650px){
+#sr .sr-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#sr .sr-cards>*{padding:12px}
+#sr button{padding:9px}
+#sr .panel{padding:14px}
+#sr h1{font-size:26px}
+}
+@media print{
+body:has(#sr) :is(.sidebar,.topbar,#sr-modes,#sr form,#sr .sr-head button){display:none!important}
+body:has(#sr) :is(.shell,.main,.content,#sr .tablewrap){display:block;width:100%;overflow:visible;padding:0;margin:0}
+#sr .sr-plot{min-width:0!important;print-color-adjust:exact}
+#sr table{min-width:0;width:100%}
+#sr td,#sr th{font-size:9px;padding:4px}
+#sr .panel{break-inside:auto}
+}
